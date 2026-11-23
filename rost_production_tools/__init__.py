@@ -1783,6 +1783,18 @@ def hud_instantiate(context, template):
                         if t.id in mp:
                             t.id = mp[t.id]
     new = mp[src_callout]
+    # Root-емпті: керує всім Callout разом (ціль + текст), їх можна крутити окремо
+    from mathutils import Matrix
+    root = bpy.data.objects.new(f"Callout_{n:02d}_Root", None)
+    root.empty_display_type = 'ARROWS'
+    root.empty_display_size = 0.04
+    coll.objects.link(root)
+    root.location = new.location.copy()
+    inv = Matrix.Translation(root.location).inverted()
+    for c in mp.values():
+        if c.parent is None:
+            c.parent = root
+            c.matrix_parent_inverse = inv
     hud_setup_align(new, context.scene.camera)
     return new
 
