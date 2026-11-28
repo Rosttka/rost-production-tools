@@ -1534,14 +1534,112 @@ def _hud_get(md, ident):
     return s.value if s is not None else None
 
 
+_DEFORM_SKIPPED = {}    # source .blend -> {імена override / linked об'єктів}
+
+
+def _deform_src(obj):
+    """Файл-джерело, якщо об'єкт linked або library override. Cycles-налаштування об'єкта
+    (Motion Blur / Deformation) Blender не дає оверрайдити: у шоті галочка сіра, а зміна
+    скриптом живе лише до перевідкриття файлу. Вимикати треба в source."""
+    if obj.library is not None:
+        return obj.library.filepath
+    ov = obj.override_library
+    if ov is not None:
+        ref = ov.reference
+        if ref is not None and ref.library is not None:
+            return ref.library.filepath
+        return "?"
+    return None
+
+
 def _no_deform_blur(obj):
     """GN, що змінює топологію (Boolean / Delete / Fill), ламає Deformation motion blur у Cycles:
     потрібна стала топологія. Якщо кількість вершин на межах shutter збіглась, а порядок інший,
-    виходять розмазані «привиди». Object motion blur лишається."""
+    виходять розмазані «привиди». Object motion blur лишається.
+    Для override / linked об'єктів не зберігається: тоді попередження з назвою source-файлу."""
+    try:
+        if not obj.cycles.use_deform_motion:
+            return True
+    except Exception:
+        return True
+    src = _deform_src(obj)
+    if src is not None:
+        _DEFORM_SKIPPED.setdefault(src, set()).add(obj.name)
+        if not bpy.app.timers.is_registered(_deform_warn_timer):
+            bpy.app.timers.register(_deform_warn_timer, first_interval=0.3)
+        return False
     try:
         obj.cycles.use_deform_motion = False
     except Exception:
         pass
+    return True
+
+
+def _deform_fix_all():
+    """Усі об'єкти з Geometry Nodes у файлі: локальні — Deformation OFF, override / linked — у попередження."""
+    fixed = skipped = 0
+    for o in bpy.data.objects:
+        mods = getattr(o, "modifiers", None)
+        if not mods or not any(m.type == 'NODES' for m in mods):
+            continue
+        try:
+            on = o.cycles.use_deform_motion
+        except Exception:
+            continue
+        if not on:
+            continue
+        if _no_deform_blur(o):
+            fixed += 1
+        else:
+            skipped += 1
+    return fixed, skipped
+
+
+def _deform_warn_timer():
+    items = sorted((k, sorted(v)) for k, v in _DEFORM_SKIPPED.items())
+    _DEFORM_SKIPPED.clear()
+    if not items:
+        return None
+    print("[Rost Tools] Deformation motion blur НЕ вимкнено (override / linked), вимкни в source:")
+    for src, names in items:
+        print("   ", bpy.path.abspath(src), "->", ", ".join(names))
+
+    def draw(self, _ctx):
+        L = self.layout
+        L.label(text="Тут галочку Deformation змінити не можна (override / linked).")
+        L.label(text="Вимкни її в source-файлі, тоді прийде в усі шоти:")
+        for src, names in items:
+            L.separator()
+            L.label(text=bpy.path.abspath(src), icon='LIBRARY_DATA_OVERRIDE')
+            more = f"  … ще {len(names) - 4}" if len(names) > 4 else ""
+            L.label(text="    " + ", ".join(names[:4]) + more)
+        L.separator()
+        L.label(text="Список повністю: Window → Toggle System Console", icon='INFO')
+
+    wm = bpy.context.window_manager
+    win = wm.windows[0] if wm.windows else None
+    if win is not None:
+        try:
+            with bpy.context.temp_override(window=win, screen=win.screen):
+                wm.popup_menu(draw, title="Motion blur: ризик «привидів»", icon='ERROR')
+        except Exception as e:
+            print("[Rost Tools] popup:", e)
+    return None
+
+
+class HUD_OT_deform_blur_fix(bpy.types.Operator):
+    """Вимкнути Deformation motion blur на всіх об'єктах з Geometry Nodes у файлі (причина «привидів» на окремих кадрах). Object blur лишається. Для override / linked об'єктів покаже, у якому source-файлі це зробити"""
+    bl_idname = "hud.deform_blur_fix"
+    bl_label = "Fix Deform Blur"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        fixed, skipped = _deform_fix_all()
+        msg = f"Deformation blur вимкнено: {fixed}"
+        if skipped:
+            msg += f" · треба в source-файлі: {skipped}"
+        self.report({'WARNING'} if skipped else {'INFO'}, msg)
+        return {'FINISHED'}
 
 
 def _hud_set(md, ident, v):
@@ -2424,7 +2522,10 @@ class HUD_OT_update_from_library(bpy.types.Operator):
                 for o in list(t.objects):
                     bpy.data.objects.remove(o)
                 bpy.data.collections.remove(t)
-        self.report({'INFO'}, f"Оновлено груп: {len(replaced)} · Callout-ів: {nco} · дірок: {nd}")
+        _dfix, _dskip = _deform_fix_all()
+        self.report({'WARNING'} if _dskip else {'INFO'},
+                    f"Оновлено груп: {len(replaced)} · Callout-ів: {nco} · дірок: {nd}"
+                    + (f" · Deform blur: треба в source ({_dskip})" if _dskip else ""))
         return {'FINISHED'}
 
 
@@ -2438,7 +2539,9 @@ class OBJECT_PT_RossHUDUpdatePanel(bpy.types.Panel):
     bl_options = {'HIDE_HEADER'}
 
     def draw(self, context):
-        self.layout.operator("hud.update_from_library", icon='FILE_REFRESH')
+        r = self.layout.row(align=True)
+        r.operator("hud.update_from_library", icon='FILE_REFRESH')
+        r.operator("hud.deform_blur_fix", text="", icon='MOD_PHYSICS')
 
 
 class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
@@ -3496,6 +3599,7 @@ hud_classes = (
     HUD_OT_preset_delete,
     HUD_OT_preset_folder,
     HUD_OT_update_from_library,
+    HUD_OT_deform_blur_fix,
     OBJECT_PT_RossHUDUpdatePanel,
     OBJECT_PT_RossHUDTools,
     OBJECT_PT_RossHUDPanel,
