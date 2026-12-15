@@ -7,7 +7,7 @@ from bpy.app.handlers import persistent
 from bpy.props import (BoolProperty, StringProperty, IntProperty, EnumProperty,
                        CollectionProperty, PointerProperty)
 
-DEFAULT_PATH = "//renders/{scene}/{layer}/{layer}_"
+DEFAULT_PATH = "//renders/{blend}/{scene}/{layer}/{scene}_"
 
 # max, diffuse, glossy, transmission, volume, transparent
 QUALITY = {
@@ -89,6 +89,7 @@ def _restore():
             cam.dof.use_dof = use
         r = scene.render
         r.filepath = job["filepath"]
+        r.use_compositing = job.get("use_compositing", True)
         r.film_transparent = job["film_transparent"]
         r.image_settings.color_mode = job["color_mode"]
         r.engine = job["engine"]
@@ -125,6 +126,8 @@ def _begin_pass():
     for cam, use in job["dof"]:
         cam.dof.use_dof = use if p["dof"] else False
     r = scene.render
+    # draft render: the compositor (File Output nodes etc.) must not run
+    r.use_compositing = False
     r.engine = job["engine"] if p["engine"] == "SCENE" else p["engine"]
     scene.cycles.samples = job["cy_samples"]
     scene.eevee.taa_render_samples = job["ee_samples"]
@@ -198,7 +201,7 @@ class ROSTRP_Pass(bpy.types.PropertyGroup):
         description="On: scene setting is used. Off: Cycles denoising is switched off for this pass")
     path: StringProperty(
         name="Output", subtype="FILE_PATH", default=DEFAULT_PATH,
-        description="Output path of this pass. Tokens: {scene} {layer} {blend}")
+        description="Output path of this pass. Tokens: {blend} (.blend file name) {scene} (scene name) {layer} (view layer)")
 
 
 class ROSTRP_Settings(bpy.types.PropertyGroup):
@@ -327,6 +330,7 @@ class ROSTRP_OT_render(bpy.types.Operator):
             "layers": {vl.name: vl.use for vl in sc.view_layers},
             "dof": [(c, c.dof.use_dof) for c in cams],
             "filepath": r.filepath, "film_transparent": r.film_transparent,
+            "use_compositing": r.use_compositing,
             "color_mode": r.image_settings.color_mode,
             "engine": r.engine, "cy_samples": sc.cycles.samples,
             "ee_samples": sc.eevee.taa_render_samples, "denoise": sc.cycles.use_denoising,

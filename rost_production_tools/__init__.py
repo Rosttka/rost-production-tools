@@ -1475,8 +1475,10 @@ def hud_lib_path(context):
     return HUD_LIB_DEFAULT
 
 
-HUD_PRESET_STD = {"CALLOUT": "rost_hud_callout", "SECTION": "rost_hud_section", "VOLCUT": "rost_hud_volumecut"}
-HUD_PRESET_SEED = {"CALLOUT": "Callout_Presets", "SECTION": "Section_Presets", "VOLCUT": "VolumeCut_Presets"}
+HUD_PRESET_STD = {"CALLOUT": "rost_hud_callout", "SECTION": "rost_hud_section", "VOLCUT": "rost_hud_volumecut",
+                  "STYLE": "rost_hud_style"}
+HUD_PRESET_SEED = {"CALLOUT": "Callout_Presets", "SECTION": "Section_Presets", "VOLCUT": "VolumeCut_Presets",
+                   "STYLE": "Style_Presets"}
 
 
 def hud_preset_std_dir(context, kind):
@@ -1532,6 +1534,114 @@ def _hud_sock(md, ident):
 def _hud_get(md, ident):
     s = _hud_sock(md, ident)
     return s.value if s is not None else None
+
+
+_DEFORM_SKIPPED = {}    # source .blend -> {імена override / linked об'єктів}
+
+
+def _deform_src(obj):
+    """Файл-джерело, якщо об'єкт linked або library override. Cycles-налаштування об'єкта
+    (Motion Blur / Deformation) Blender не дає оверрайдити: у шоті галочка сіра, а зміна
+    скриптом живе лише до перевідкриття файлу. Вимикати треба в source."""
+    if obj.library is not None:
+        return obj.library.filepath
+    ov = obj.override_library
+    if ov is not None:
+        ref = ov.reference
+        if ref is not None and ref.library is not None:
+            return ref.library.filepath
+        return "?"
+    return None
+
+
+def _no_deform_blur(obj):
+    """GN, що змінює топологію (Boolean / Delete / Fill), ламає Deformation motion blur у Cycles:
+    потрібна стала топологія. Якщо кількість вершин на межах shutter збіглась, а порядок інший,
+    виходять розмазані «привиди». Object motion blur лишається.
+    Для override / linked об'єктів не зберігається: тоді попередження з назвою source-файлу."""
+    try:
+        if not obj.cycles.use_deform_motion:
+            return True
+    except Exception:
+        return True
+    src = _deform_src(obj)
+    if src is not None:
+        _DEFORM_SKIPPED.setdefault(src, set()).add(obj.name)
+        if not bpy.app.timers.is_registered(_deform_warn_timer):
+            bpy.app.timers.register(_deform_warn_timer, first_interval=0.3)
+        return False
+    try:
+        obj.cycles.use_deform_motion = False
+    except Exception:
+        pass
+    return True
+
+
+def _deform_fix_all():
+    """Усі об'єкти з Geometry Nodes у файлі: локальні — Deformation OFF, override / linked — у попередження."""
+    fixed = skipped = 0
+    for o in bpy.data.objects:
+        mods = getattr(o, "modifiers", None)
+        if not mods or not any(m.type == 'NODES' for m in mods):
+            continue
+        try:
+            on = o.cycles.use_deform_motion
+        except Exception:
+            continue
+        if not on:
+            continue
+        if _no_deform_blur(o):
+            fixed += 1
+        else:
+            skipped += 1
+    return fixed, skipped
+
+
+def _deform_warn_timer():
+    items = sorted((k, sorted(v)) for k, v in _DEFORM_SKIPPED.items())
+    _DEFORM_SKIPPED.clear()
+    if not items:
+        return None
+    print("[Rost Tools] Deformation motion blur НЕ вимкнено (override / linked), вимкни в source:")
+    for src, names in items:
+        print("   ", bpy.path.abspath(src), "->", ", ".join(names))
+
+    def draw(self, _ctx):
+        L = self.layout
+        L.label(text="Тут галочку Deformation змінити не можна (override / linked).")
+        L.label(text="Вимкни її в source-файлі, тоді прийде в усі шоти:")
+        for src, names in items:
+            L.separator()
+            L.label(text=bpy.path.abspath(src), icon='LIBRARY_DATA_OVERRIDE')
+            more = f"  … ще {len(names) - 4}" if len(names) > 4 else ""
+            L.label(text="    " + ", ".join(names[:4]) + more)
+        L.separator()
+        L.label(text="Список повністю: Window → Toggle System Console", icon='INFO')
+
+    wm = bpy.context.window_manager
+    win = wm.windows[0] if wm.windows else None
+    if win is not None:
+        try:
+            with bpy.context.temp_override(window=win, screen=win.screen):
+                wm.popup_menu(draw, title="Motion blur: ризик «привидів»", icon='ERROR')
+        except Exception as e:
+            print("[Rost Tools] popup:", e)
+    return None
+
+
+class HUD_OT_deform_blur_fix(bpy.types.Operator):
+    """Вимкнути Deformation motion blur на всіх об'єктах з Geometry Nodes у файлі (причина «привидів» на окремих кадрах). Object blur лишається. Для override / linked об'єктів покаже, у якому source-файлі це зробити"""
+    bl_idname = "hud.deform_blur_fix"
+    bl_label = "Fix Deform Blur"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        fixed, skipped = _deform_fix_all()
+        msg = f"Deformation blur вимкнено: {fixed}"
+        if skipped:
+            msg += f" · треба в source-файлі: {skipped}"
+        self.report({'WARNING'} if skipped else {'INFO'}, msg)
+        return {'FINISHED'}
 
 
 def _hud_set(md, ident, v):
@@ -1757,6 +1867,7 @@ def hud_instantiate(context, template):
     mp = {}
     for o in objs:
         c = o.copy()
+        _no_deform_blur(c)
         mp[o] = c
         coll.objects.link(c)
     cur = context.scene.cursor.location.copy()
@@ -2250,6 +2361,76 @@ class HUD_OT_preset_folder(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _hud_action_fcurves(action):
+    try:
+        return list(action.fcurves)
+    except Exception:
+        out = []
+        for lay in getattr(action, "layers", []):
+            for st in lay.strips:
+                for cb in getattr(st, "channelbags", []):
+                    out.extend(cb.fcurves)
+        return out
+
+
+def _hud_migrate_begin(old, new, mods):
+    """Перед заміною групи: зняти значення входів і F-криві за ІМЕНАМИ. Socket_N у новій групі може збігатись
+    з іншим входом (напр. Timing / Animation з патча), тож за ідентифікаторами переносити не можна."""
+    import re
+    old_inputs = list(_hud_inputs(old))
+    name_of = {it.identifier: it.name for it in old_inputs}
+    id_of = {it.name: it.identifier for it in old_inputs}
+    if old.get("rost_timing"):
+        try:
+            _hud_timing_patch(new)
+        except Exception as e:
+            print("[HUD] timing patch (migrate)", e)
+    snaps = []
+    for m in mods:
+        d = {}
+        for nm, ident in id_of.items():
+            try:
+                d[nm] = _hud_get(m, ident)
+            except Exception:
+                pass
+        curves = []
+        ad = m.id_data.animation_data
+        if ad is not None and ad.action is not None:
+            pre = 'modifiers["%s"]' % m.name
+            for fc in _hud_action_fcurves(ad.action):
+                if fc.data_path.startswith(pre):
+                    mt = re.search(r'Socket_\d+', fc.data_path)
+                    if mt and mt.group(0) in name_of:
+                        curves.append((fc, mt.group(0)))
+        snaps.append((m, d, curves))
+    return {"id_of": id_of, "name_of": name_of, "snaps": snaps}
+
+
+def _hud_migrate_end(mig, new):
+    """Після user_remap: значення й криві переносяться на входи з тими ж іменами, нові входи отримують дефолти."""
+    import re
+    new_inputs = list(_hud_inputs(new))
+    new_id = {it.name: it.identifier for it in new_inputs}
+    for m, d, curves in mig["snaps"]:
+        for it in new_inputs:
+            nm = it.name
+            if nm in mig["id_of"]:
+                if mig["id_of"][nm] != it.identifier and nm in d:
+                    try:
+                        _hud_set(m, it.identifier, d[nm])
+                    except Exception:
+                        pass
+            elif hasattr(it, "default_value"):
+                try:
+                    _hud_set(m, it.identifier, it.default_value)
+                except Exception:
+                    pass
+        for fc, oid in curves:
+            nid = new_id.get(mig["name_of"][oid])
+            if nid and nid != oid:
+                fc.data_path = re.sub(r'\b%s\b' % oid, nid, fc.data_path)
+
+
 def hud_update_from_library(context):
     """Підтягнути свіжі GN_HUD_* і HUD_Cutout з бібліотеки у поточний файл."""
     targets = [g for g in HUD_GROUPS + (HUD_CUTOUT_SHADER,)]
@@ -2266,17 +2447,11 @@ def hud_update_from_library(context):
         base = _hud_base(new.name)
         old = bpy.data.node_groups.get(base)
         if old is not None and old != new and base in before["node_groups"]:
-            old_ids = {it.identifier for it in _hud_inputs(old)}
             mods = [m for o in bpy.data.objects for m in o.modifiers
                     if m.type == 'NODES' and m.node_group == old]
+            mig = _hud_migrate_begin(old, new, mods)
             old.user_remap(new)
-            for m in mods:                      # нові входи → значення за замовчуванням
-                for it in _hud_inputs(new):
-                    if it.identifier not in old_ids and hasattr(it, "default_value"):
-                        try:
-                            _hud_set(m, it.identifier, it.default_value)
-                        except Exception:
-                            pass
+            _hud_migrate_end(mig, new)
             fake = old.use_fake_user
             bpy.data.node_groups.remove(old)
             new.name = base
@@ -2310,7 +2485,7 @@ def hud_update_from_library(context):
 
 
 class HUD_OT_update_from_library(bpy.types.Operator):
-    """Оновити нод-групи HUD Callout і HUD_Cutout у цьому файлі з бібліотеки (значення на Callout-ах зберігаються)"""
+    """Оновити з бібліотеки нод-групи всіх HUD-інструментів у цьому файлі: Callout, Cutout, Measure, Section, Volume Cut, FUI, Style (значення на об'єктах зберігаються)"""
     bl_idname = "hud.update_from_library"
     bl_label = "Update HUD from Library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2337,14 +2512,38 @@ class HUD_OT_update_from_library(bpy.types.Operator):
             sec_refresh(_s)
         for _s in [o for o in bpy.data.objects if vc_is_cutter(o)]:
             vc_refresh(_s)
-        for _tn in (DIA_LOCAL, "_Angle_Tool_Template"):
+        for _o in bpy.data.objects:
+            _m = _tool_mod(_o, THK_GROUP) if _o.type == 'MESH' else None
+            if _m is not None:
+                _ik = _hud_ids(_m.node_group).get("Leader Style")
+                if _ik is not None and _hud_get(_m, _ik) not in ("Straight", "Elbow"):
+                    _hud_set(_m, _ik, "Straight")
+        for _tn in (DIA_LOCAL, "_Angle_Tool_Template", "_Thickness_Tool_Template"):
             t = bpy.data.collections.get(_tn)
             if t is not None:
                 for o in list(t.objects):
                     bpy.data.objects.remove(o)
                 bpy.data.collections.remove(t)
-        self.report({'INFO'}, f"Оновлено груп: {len(replaced)} · Callout-ів: {nco} · дірок: {nd}")
+        _dfix, _dskip = _deform_fix_all()
+        self.report({'WARNING'} if _dskip else {'INFO'},
+                    f"Оновлено груп: {len(replaced)} · Callout-ів: {nco} · дірок: {nd}"
+                    + (f" · Deform blur: треба в source ({_dskip})" if _dskip else ""))
         return {'FINISHED'}
+
+
+class OBJECT_PT_RossHUDUpdatePanel(bpy.types.Panel):
+    """Одна кнопка оновлення всіх HUD-інструментів з бібліотеки, поза панелями інструментів"""
+    bl_label = "HUD Library"
+    bl_idname = "OBJECT_PT_ross_hud_update"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'Rost Tools'
+    bl_options = {'HIDE_HEADER'}
+
+    def draw(self, context):
+        r = self.layout.row(align=True)
+        r.operator("hud.update_from_library", icon='FILE_REFRESH')
+        r.operator("hud.deform_blur_fix", text="", icon='MOD_PHYSICS')
 
 
 class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
@@ -2384,6 +2583,9 @@ class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
                     if s is not None:
                         col.prop(s, "value", text=txt)
 
+        if co is not None:
+            sty_draw_object(L, context, co)
+
         b = L.box()
         b.label(text="Cutout / X-Ray", icon='MOD_BOOLEAN')
         r = b.row(align=True)
@@ -2412,8 +2614,6 @@ class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
         r.prop(sc, "hud_keep_text", toggle=True)
 
         hud_draw_timing(L, context)
-        L.separator()
-        L.operator("hud.update_from_library", icon='FILE_REFRESH')
 
 
 # ==============================================================================
@@ -2426,7 +2626,7 @@ HUD_MEASURE_LIB = "PT_NodeGroups_and_Mats.blend"
 DIA_GROUP = "GN_HUD_Diameter"
 DIA_COLL = "Diameter_Tool"
 DIA_LOCAL = "_Diameter_Tool_Template"
-MEASURE_GROUPS = (DIA_GROUP, "GN_HUD_Angle")
+MEASURE_GROUPS = (DIA_GROUP, "GN_HUD_Angle", "GN_HUD_Thickness", "PT_HUD_Thickness_Ribbon", "PT_HUD_Thickness_Arrow", "PT_HUD_Line", "PT_HUD_Text", "HUD_Shader")
 
 
 def hud_measure_lib(context):
@@ -2482,16 +2682,11 @@ def _hud_replace_groups(libfile, names_wanted):
         base = _hud_base(new.name)
         old = bpy.data.node_groups.get(base)
         if old is not None and old != new:
-            old_ids = {it.identifier for it in _hud_inputs(old)}
-            mods = [m for o in bpy.data.objects for m in o.modifiers if m.type == 'NODES' and m.node_group == old]
+            mods = [m for o in bpy.data.objects for m in o.modifiers
+                    if m.type == 'NODES' and m.node_group == old]
+            mig = _hud_migrate_begin(old, new, mods)
             old.user_remap(new)
-            for m in mods:
-                for it in _hud_inputs(new):
-                    if it.identifier not in old_ids and hasattr(it, "default_value"):
-                        try:
-                            _hud_set(m, it.identifier, it.default_value)
-                        except Exception:
-                            pass
+            _hud_migrate_end(mig, new)
             bpy.data.node_groups.remove(old)
             replaced.append(base)
         new.name = base
@@ -2923,6 +3118,232 @@ def _angle_from_handles(ob, md, ids):
     return (_m.atan2(pb.y, pb.x) - _m.atan2(pa.y, pa.x)) % (2.0 * _m.pi)
 
 
+THK_GROUP = "GN_HUD_Thickness"
+THK_COLL = "Thickness_Tool"
+THK_LOCAL = "_Thickness_Tool_Template"
+
+
+def thk_get(context):
+    """Thickness за активним об'єктом: сам інструмент, його Root або будь-яка ручка."""
+    o = context.active_object
+    if o is None:
+        return None
+    if _tool_mod(o, THK_GROUP):
+        return o
+    for c in [o] + ([o.parent] if o.parent else []):
+        for ch in c.children:
+            if _tool_mod(ch, THK_GROUP):
+                return ch
+    return None
+
+
+def _thk_apply_style(context, md):
+    """Новий Thickness одразу підключається до HUD Style сцени (якщо він є)."""
+    st = getattr(context.scene, "hud_style", None)
+    ids = _hud_ids(md.node_group)
+    if st is None or not sty_is_style(st) or "HUD Style" not in ids:
+        return
+    sm = sty_mod(st)
+    sids = _hud_ids(sm.node_group)
+    _hud_set(md, ids["Use Style"], True)
+    _hud_set(md, ids["HUD Style"], st)
+    for k, targets in STY_PUSH.items():
+        v = _hud_get(sm, sids[k]) if k in sids else None
+        if v is None:
+            continue
+        for t in targets:
+            if t in ids:
+                _hud_set(md, ids[t], v)
+
+
+class HUD_OT_add_thickness(bpy.types.Operator):
+    """Object Mode: розмір товщини у 3D-курсорі. Окрема колекція: Root + інструмент + ручки A / B / Label. Вісь Z курсора = нормаль площини розміру"""
+    bl_idname = "hud.add_thickness"
+    bl_label = "Add Thickness"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    length: bpy.props.FloatProperty(
+        name="Start Distance (mm)", default=12.0, min=0.1,
+        description="Початкова відстань між ручками A і B (далі її задають ручки)")
+
+    def execute(self, context):
+        if context.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        t, err = _tool_template(hud_measure_lib(context), THK_COLL, THK_LOCAL)
+        if err:
+            self.report({'ERROR'}, err)
+            return {'CANCELLED'}
+        src = next((o for o in t.objects if _tool_mod(o, THK_GROUP)), None)
+        if src is None:
+            self.report({'ERROR'}, "У шаблоні немає об'єкта з GN_HUD_Thickness")
+            return {'CANCELLED'}
+        i = 1
+        while f"Thickness_{i:02d}" in bpy.data.objects or f"Thickness_{i:02d}" in bpy.data.collections:
+            i += 1
+        n = f"Thickness_{i:02d}"
+        coll = bpy.data.collections.new(n)
+        context.collection.children.link(coll)
+        root = bpy.data.objects.new(n + "_Root", None)
+        root.empty_display_type = 'ARROWS'
+        root.empty_display_size = 0.01
+        coll.objects.link(root)
+        root.matrix_world = context.scene.cursor.matrix.copy()
+        tool = src.copy()
+        _no_deform_blur(tool)
+        tool.name = n
+        coll.objects.link(tool)
+        tool.parent = root
+        tool.matrix_parent_inverse.identity()
+        tool.location = (0.0, 0.0, 0.0)
+        tool.rotation_euler = (0.0, 0.0, 0.0)
+        ln = self.length * 0.001
+        a = _new_handle(n + "_A", root, Vector((0.0, 0.0, 0.0)), coll)
+        b = _new_handle(n + "_B", root, Vector((ln, 0.0, 0.0)), coll)
+        lb = _new_handle(n + "_Label", root, Vector((ln * 0.5 + 0.007, 0.011, 0.0)), coll)
+        ld = _new_handle(n + "_Leader", root, Vector((ln * 0.5, 0.0, 0.0)), coll)
+        md = _tool_mod(tool, THK_GROUP)
+        ids = _hud_ids(md.node_group)
+        for k, v in (("Point A", a), ("Point B", b), ("Label Point", lb), ("Leader Point", ld), ("Use Points", True),
+                     ("Use Label Point", True), ("Use Leader Point", True), ("Leader Line", True)):
+            _hud_set(md, ids[k], v)
+        if "Start Frame" in ids:
+            _hud_set(md, ids["Start Frame"], float(context.scene.frame_current))
+        _thk_apply_style(context, md)
+        hud_timing_new([md.id_data])
+        for o in context.selected_objects:
+            o.select_set(False)
+        root.select_set(True)
+        context.view_layer.objects.active = root
+        tool.update_tag()
+        self.report({'INFO'}, f"{n}: Root рухає все, ручки {n}_A / _B (поверхні), _Label (полиця з текстом), _Leader (куди веде виноска) — прив'яжи до деталі; Z інструмента = нормаль площини")
+        return {'FINISHED'}
+
+
+class HUD_OT_thickness_handles(bpy.types.Operator):
+    """Створити (якщо немає) і підключити ручки Label та Leader до активного Thickness; вмикає Use Label Point / Use Leader Point / Leader Line"""
+    bl_idname = "hud.thickness_handles"
+    bl_label = "Connect Label / Leader Handles"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return thk_get(context) is not None
+
+    def execute(self, context):
+        tk = thk_get(context)
+        md = _tool_mod(tk, THK_GROUP)
+        ids = _hud_ids(md.node_group)
+        parent = tk.parent if tk.parent is not None else tk
+        coll = tk.users_collection[0] if tk.users_collection else context.collection
+        pa, pb = _hud_get(md, ids.get("Point A")), _hud_get(md, ids.get("Point B"))
+        inv = parent.matrix_world.inverted()
+        mid = Vector((0.0, 0.0, 0.0))
+        if pa is not None and pb is not None:
+            mid = ((inv @ pa.matrix_world.translation) + (inv @ pb.matrix_world.translation)) * 0.5
+        made = []
+        for sock, suf, pos in (("Label Point", "_Label", mid + Vector((0.007, 0.011, 0.0))),
+                               ("Leader Point", "_Leader", mid)):
+            if ids.get(sock) is None or _hud_get(md, ids[sock]) is not None:
+                continue
+            h = bpy.data.objects.get(tk.name + suf)
+            if h is None:
+                h = _new_handle(tk.name + suf, parent, pos, coll)
+            _hud_set(md, ids[sock], h)
+            made.append(h.name)
+        for k in ("Use Label Point", "Use Leader Point", "Leader Line"):
+            if ids.get(k) is not None:
+                _hud_set(md, ids[k], True)
+        ls = _hud_get(md, ids["Leader Style"]) if ids.get("Leader Style") is not None else None
+        if ls not in ("Straight", "Elbow") and ids.get("Leader Style") is not None:
+            _hud_set(md, ids["Leader Style"], "Straight")
+        tk.update_tag()
+        self.report({'INFO'}, "Ручки Label / Leader підключено" + (": створено " + ", ".join(made) if made else ""))
+        return {'FINISHED'}
+
+
+TEXT_ANIM_BASE = {"Animate Text": True, "Text Unit": "Character", "Text Stagger": 0.7, "Text Ease": True,
+                  "Text Fade": False, "Text Scale": False, "Text Scale From": 0.0, "Text Slide": False,
+                  "Text Scramble": False}
+TEXT_ANIM_PRESETS = (
+    ("TYPEWRITER", "Typewriter", {"Text Stagger": 0.95, "Text Ease": False}),
+    ("FADE", "Fade", {"Text Fade": True, "Text Stagger": 0.6}),
+    ("FADE_ALL", "Fade (whole text)", {"Text Fade": True, "Text Unit": "All", "Text Stagger": 0.0}),
+    ("POP", "Pop (scale)", {"Text Scale": True, "Text Stagger": 0.6}),
+    ("RISE", "Rise (slide + fade)", {"Text Slide": True, "Text Fade": True, "Text Stagger": 0.6}),
+    ("DECODE", "Decode (scramble)", {"Text Scramble": True, "Text Stagger": 0.85, "Text Ease": False}),
+    ("OFF", "Off (old scale-in)", {"Animate Text": False}),
+)
+
+
+def _text_anim_target(context):
+    """Інструмент з текстовим блоком PT_HUD_Text: поки Thickness (далі підключатимуться інші)."""
+    tk = thk_get(context)
+    if tk is not None:
+        return tk, _tool_mod(tk, THK_GROUP)
+    return None, None
+
+
+class HUD_OT_text_anim_preset(bpy.types.Operator):
+    """Пресет анімації тексту активного HUD-елемента (Unit, Stagger та інше можна підкрутити після)"""
+    bl_idname = "hud.text_anim_preset"
+    bl_label = "Text Animation Preset"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    preset: bpy.props.StringProperty()
+
+    @classmethod
+    def poll(cls, context):
+        return _text_anim_target(context)[0] is not None
+
+    def execute(self, context):
+        tk, md = _text_anim_target(context)
+        ids = _hud_ids(md.node_group)
+        if ids.get("Animate Text") is None:
+            self.report({'WARNING'}, "У групі немає текстового блоку: Update HUD from Library")
+            return {'CANCELLED'}
+        vals = None
+        for key, _lbl, extra in TEXT_ANIM_PRESETS:
+            if key == self.preset:
+                vals = dict(TEXT_ANIM_BASE) if key != "OFF" else {}
+                vals.update(extra)
+        if vals is None:
+            return {'CANCELLED'}
+        for nm, v in vals.items():
+            if ids.get(nm) is not None:
+                _hud_set(md, ids[nm], v)
+        tk.update_tag()
+        return {'FINISHED'}
+
+
+def _hud_text_anim_ui(L, md, ids):
+    """Секція Text Animation (згортна): кнопки пресетів + параметри."""
+    if ids.get("Animate Text") is None:
+        L.label(text="Text Animation: Update HUD from Library", icon='INFO')
+        return
+    hd, bd = L.panel("rost_text_anim", default_closed=True)
+    hd.label(text="Text Animation")
+    if bd is None:
+        return
+    gf = bd.grid_flow(row_major=True, columns=2, align=True)
+    for key, lbl, _x in TEXT_ANIM_PRESETS:
+        gf.operator("hud.text_anim_preset", text=lbl).preset = key
+    col = bd.column(align=True)
+
+    def flag(nm):
+        return bool(_hud_get(md, ids.get(nm))) if ids.get(nm) is not None else False
+    for nm in ("Animate Text", "Text Unit", "Text Stagger", "Text Ease", "Text Fade", "Text Scale", "Text Scale From",
+               "Text Slide", "Text Slide Offset (mm)", "Text Scramble", "Text Scramble Speed"):
+        if nm == "Text Scale From" and not flag("Text Scale"):
+            continue
+        if nm == "Text Slide Offset (mm)" and not flag("Text Slide"):
+            continue
+        if nm == "Text Scramble Speed" and not flag("Text Scramble"):
+            continue
+        sck = _hud_sock(md, ids.get(nm))
+        if sck is not None:
+            col.prop(sck, "value", text=nm.replace("Text ", "", 1) if nm != "Animate Text" else nm)
+
+
 class OBJECT_PT_RossMeasurePanel(bpy.types.Panel):
     bl_options = {'DEFAULT_CLOSED'}
     bl_label = "HUD Measure"
@@ -2940,6 +3361,10 @@ class OBJECT_PT_RossMeasurePanel(bpy.types.Panel):
         r.scale_y = 1.6
         r.operator("hud.add_angle_free", icon='ADD')
         L.label(text="Object Mode: у 3D-курсорі + ручки A / B / Label")
+        r = L.row()
+        r.scale_y = 1.6
+        r.operator("hud.add_thickness", icon='ARROW_LEFTRIGHT')
+        L.label(text="Thickness: Root + ручки A / B / Label, Z = площина")
         r = L.row()
         r.scale_y = 1.4
         r.operator("hud.add_diameter", icon='MESH_CIRCLE')
@@ -2981,6 +3406,38 @@ class OBJECT_PT_RossMeasurePanel(bpy.types.Panel):
                 if sck is not None:
                     col.prop(sck, "value", text=nm)
             box.operator("hud.add_handles", icon='EMPTY_ARROWS')
+        tk = thk_get(context)
+        if tk is not None:
+            md = _tool_mod(tk, THK_GROUP)
+            ids = _hud_ids(md.node_group)
+            box = L.box()
+            box.label(text=tk.name, icon='RESTRICT_SELECT_OFF')
+            box.operator("hud.thickness_handles", icon='EMPTY_ARROWS')
+            col = box.column(align=True)
+            pa, pb = _hud_get(md, ids.get("Point A")), _hud_get(md, ids.get("Point B"))
+            if _hud_get(md, ids.get("Use Points")) and pa is not None and pb is not None:
+                inv = tk.matrix_world.inverted()
+                dmm = ((inv @ pb.matrix_world.translation) - (inv @ pa.matrix_world.translation)).length * 1000.0
+                col.label(text=f"Товщина з ручок A/B: {dmm:.2f} mm", icon='DRIVER_DISTANCE')
+            custom = bool(_hud_get(md, ids.get("Custom Text")))
+            for nm in ("Use Points", "Thickness (mm)", "Arrows", "Tip Gap (mm)", "Offset (mm)", "Flip Side", "Center Line",
+                       "Extension Lines", "Dimension Dashed", "Extension Dashed",
+                       "Custom Text", "Text", "Units", "Show Unit", "Decimals", "Prefix", "Line Spacing", "Text Align", "Text Box Width (mm)",
+                       "Use Label Point", "Use Leader Point", "Shelf", "Shelf Padding (mm)",
+                       "Leader Line", "Leader Style", "Elbow (mm)", "Leader Gap (mm)", "Leader Dashed",
+                       "Dash (mm)", "Dash Gap (mm)", "End Dots", "Dot Size (mm)",
+                       "Face Camera", "Flip Text", "Text Rotation", "Mirror Text X", "Mirror Text Y", "Mirror Text Z",
+                       "Preview Full", "Start Frame", "Duration", "Use Out", "Out Frame", "Out Duration", "Slide (mm)"):
+                if nm == "Thickness (mm)" and _hud_get(md, ids.get("Use Points")):
+                    continue
+                if nm == "Text" and not custom:
+                    continue
+                if nm in ("Units", "Show Unit", "Decimals", "Prefix") and custom:
+                    continue
+                sck = _hud_sock(md, ids.get(nm))
+                if sck is not None:
+                    col.prop(sck, "value", text=nm)
+            _hud_text_anim_ui(box, md, ids)
         hud_draw_timing(L, context)
 
 
@@ -3010,6 +3467,132 @@ class RossToolsPreferences(bpy.types.AddonPreferences):
         self.layout.prop(self, "cutstyle_dir")
 
 
+# ------------------------------------------------------------------ auto-open HUD panel --
+_HUD_TOOL_KEYS = ("callout", "measure", "section", "volcut", "style", "fui")
+
+
+class _PanelProxy:
+    """Дає draw() старих панелей layout підсекції (вони використовують лише self.layout)."""
+    def __init__(self, layout):
+        self.layout = layout
+
+
+def _hud_tool_for(context):
+    """Який HUD-інструмент відповідає активному об'єкту (за вʼюпортом), або None."""
+    ob = context.active_object
+    if ob is None:
+        return None
+    try:
+        if thk_get(context) is not None or _tool_mod(ob, ANG_GROUP) or _tool_mod(ob, DIA_GROUP):
+            return "measure"
+        if sec_is_section(ob):
+            return "section"
+        if vc_is_cutter(ob):
+            return "volcut"
+        if sty_is_style(ob):
+            return "style"
+        if hud_is_callout(ob):
+            return "callout"
+        if ob.type == 'EMPTY':
+            for o in context.scene.objects:
+                if not hud_is_callout(o):
+                    continue
+                for m in o.modifiers:
+                    if hud_kind(m) != HUD_LABEL:
+                        continue
+                    for it in _hud_inputs(m.node_group):
+                        if it.socket_type == 'NodeSocketObject' and _hud_get(m, it.identifier) == ob:
+                            return "callout"
+        fui = set(FUI_GROUPS[:-1])
+        for m in ob.modifiers:
+            if m.type == 'NODES' and m.node_group and _hud_base(m.node_group.name) in fui:
+                return "fui"
+    except Exception:
+        return None
+    return None
+
+
+_HUD_LAST_ACTIVE = [None]
+
+
+@bpy.app.handlers.persistent
+def _hud_autopanel_handler(scene, depsgraph=None):
+    """Виділив інструмент у вʼюпорті -> відкривається його секція в HUD Tools, інші згортаються."""
+    try:
+        ctx = bpy.context
+        ob = ctx.active_object
+        key = ob.name if ob is not None else None
+        if key == _HUD_LAST_ACTIVE[0]:
+            return
+        _HUD_LAST_ACTIVE[0] = key
+        tool = _hud_tool_for(ctx)
+        if tool is None:
+            return
+        wm = ctx.window_manager
+        changed = False
+        for k in _HUD_TOOL_KEYS:
+            want = (k == tool)
+            pn = "rost_open_" + k
+            if getattr(wm, pn, None) is not None and getattr(wm, pn) != want:
+                setattr(wm, pn, want)
+                changed = True
+        if changed:
+            for w in wm.windows:
+                for a in w.screen.areas:
+                    if a.type == 'VIEW_3D':
+                        a.tag_redraw()
+    except Exception:
+        pass
+
+
+class OBJECT_PT_RossHUDTools(bpy.types.Panel):
+    bl_label = "HUD Tools"
+    bl_idname = "OBJECT_PT_ross_hud_tools"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'Rost Tools'
+
+    def draw_header(self, context):
+        self.layout.label(icon='TOOL_SETTINGS')
+
+    def draw(self, context):
+        wm = context.window_manager
+        items = (("callout", "HUD Callout", 'MESH_CIRCLE', OBJECT_PT_RossHUDPanel),
+                 ("measure", "HUD Measure", 'DRIVER_DISTANCE', OBJECT_PT_RossMeasurePanel),
+                 ("section", "HUD Section", 'MOD_BOOLEAN', OBJECT_PT_RossSectionPanel),
+                 ("volcut", "HUD Volume Cut", 'MESH_UVSPHERE', OBJECT_PT_RossVolumeCutPanel),
+                 ("style", "HUD Style", 'BRUSHES_ALL', OBJECT_PT_RossStylePanel),
+                 ("fui", "HUD FUI", 'MOD_TIME', OBJECT_PT_RossFUIPanel))
+        for key, label, icon, cls in items:
+            head, body = self.layout.panel_prop(wm, "rost_open_" + key)
+            head.label(text=label, icon=icon)
+            if body is not None:
+                cls.draw(_PanelProxy(body), context)
+
+
+def _hud_autopanel_register():
+    for k in _HUD_TOOL_KEYS:
+        setattr(bpy.types.WindowManager, "rost_open_" + k, bpy.props.BoolProperty(default=False))
+    for c in (OBJECT_PT_RossHUDPanel, OBJECT_PT_RossMeasurePanel, OBJECT_PT_RossSectionPanel,
+              OBJECT_PT_RossVolumeCutPanel, OBJECT_PT_RossStylePanel, OBJECT_PT_RossFUIPanel):
+        c.poll = classmethod(lambda cls, ctx: False)      # старі окремі панелі ховаємо, вміст у HUD Tools
+    hs = bpy.app.handlers.depsgraph_update_post
+    for h in list(hs):
+        if getattr(h, "__name__", "") == "_hud_autopanel_handler":
+            hs.remove(h)
+    hs.append(_hud_autopanel_handler)
+
+
+def _hud_autopanel_unregister():
+    hs = bpy.app.handlers.depsgraph_update_post
+    for h in list(hs):
+        if getattr(h, "__name__", "") == "_hud_autopanel_handler":
+            hs.remove(h)
+    for k in _HUD_TOOL_KEYS:
+        if hasattr(bpy.types.WindowManager, "rost_open_" + k):
+            delattr(bpy.types.WindowManager, "rost_open_" + k)
+
+
 hud_classes = (
     RossToolsPreferences,
     HUD_OT_add_callout,
@@ -3021,11 +3604,17 @@ hud_classes = (
     HUD_OT_preset_delete,
     HUD_OT_preset_folder,
     HUD_OT_update_from_library,
+    HUD_OT_deform_blur_fix,
+    OBJECT_PT_RossHUDUpdatePanel,
+    OBJECT_PT_RossHUDTools,
     OBJECT_PT_RossHUDPanel,
     HUD_OT_add_diameter,
     HUD_OT_add_angle,
     HUD_OT_add_angle_free,
     HUD_OT_add_handles,
+    HUD_OT_add_thickness,
+    HUD_OT_thickness_handles,
+    HUD_OT_text_anim_preset,
     OBJECT_PT_RossMeasurePanel,
 )
 
@@ -3227,7 +3816,7 @@ def sec_build_node_drivers(mat, node, sec):
         for r in range(3):
             _hud_driver(node.inputs[nm], "default_value", sec, f"matrix_world[{ax}][{r}]", r)
     if _hud_base(m.node_group.name) == VC_GN:
-        for k in ("Shape", "Radius (mm)", "Size X (mm)", "Size Y (mm)", "Size Z (mm)"):
+        for k in ("Shape", "Radius (mm)", "Size X (mm)", "Size Y (mm)", "Size Z (mm)", "Pivot X", "Pivot Y", "Pivot Z"):
             if k in node.inputs and k in ids:
                 _hud_driver(node.inputs[k], "default_value", sec, _sec_path(m, ids, k))
     if "Offset (mm)" in node.inputs:
@@ -3343,6 +3932,7 @@ def sec_wire_add(obj, sec):
         sec_wire_drivers(obj, have[0], sec)
         return False
     w = obj.modifiers.new(f"{SEC_WIRE_MOD} · {sec.name}", 'NODES')
+    _no_deform_blur(obj)
     w.node_group = bpy.data.node_groups[SEC_WIRE]
     wids = _hud_ids(w.node_group)
     for it in _hud_inputs(w.node_group):        # явні значення за замовчуванням
@@ -3733,6 +4323,7 @@ def sec_cap_add(obj, sec):
         new = False
     else:
         w = obj.modifiers.new(f"{SEC_CAP_MOD} · {sec.name}", 'NODES')
+        _no_deform_blur(obj)
         w.node_group = g
         wids = _hud_ids(g)
         _hud_set(w, wids["Section"], sec)
@@ -4981,6 +5572,190 @@ class HUD_OT_style_toggle_selected(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ------------------------------------------------------------------------------
+# Style на рівні об'єкта: що саме перекриває HUD Style і де це вмикається
+# Читає вузли HUD_StyleValue у групі елемента: який вхід групи (Local) підміняється яким
+# атрибутом стилю. Тому працює для Callout, Measure, FUI, Section без ручних таблиць.
+# ------------------------------------------------------------------------------
+STY_ATTR_INPUT = {
+    "hud_line": "Line (mm)", "hud_thin": "Thin Line (mm)", "hud_accent": "Accent Line (mm)",
+    "hud_ring_scale": "Ring Line Scale", "hud_text": "Font Size (mm)", "hud_gap": "Text Gap (mm)",
+    "hud_pad": "Text Padding (mm)", "hud_arrow_l": "Arrow Length (mm)", "hud_arrow_w": "Arrow Width (mm)",
+    "hud_dot": "Dot Size (mm)", "hud_pattern": "Pattern Size (mm)",
+}
+# входи, які НЕ беруться зі стилю (завжди свої), але важливо мати їх під рукою
+STY_ALWAYS_OWN = ("Leader Gap (mm)",)
+_sty_links_cache = {}
+
+
+def sty_links(g):
+    """{назва входу групи: (атрибут стилю, множник?)} для входів, які перекриває HUD Style."""
+    key = (g.as_pointer(), len(g.nodes))
+    hit = _sty_links_cache.get(key)
+    if hit is not None:
+        return hit
+    res = {}
+    for n in g.nodes:
+        if n.bl_idname != 'GeometryNodeGroup' or n.node_tree is None:
+            continue
+        if _hud_base(n.node_tree.name) != "HUD_StyleValue":
+            continue
+        sk = n.inputs.get("Local")
+        if sk is None or not sk.is_linked:
+            continue
+        fn, fs = sk.links[0].from_node, sk.links[0].from_socket
+        while fn.bl_idname == 'NodeReroute' and fn.inputs[0].is_linked:
+            lk = fn.inputs[0].links[0]
+            fn, fs = lk.from_node, lk.from_socket
+        if fn.bl_idname != 'NodeGroupInput':
+            continue
+        nm, mu = n.inputs.get("Name"), n.inputs.get("Multiply")
+        res[fs.name] = (nm.default_value if nm is not None else "",
+                        bool(mu.default_value) if mu is not None else False)
+    if len(_sty_links_cache) > 64:
+        _sty_links_cache.clear()
+    _sty_links_cache[key] = res
+    return res
+
+
+def sty_obj_mods(ob):
+    """GN-модифікатори об'єкта, які вміють брати стиль: [(модифікатор, ids, links)]."""
+    res = []
+    if ob is None:
+        return res
+    for m in ob.modifiers:
+        if m.type == 'NODES' and m.node_group:
+            ids = _hud_ids(m.node_group)
+            if "Use Style" in ids and "HUD Style" in ids:
+                res.append((m, ids, sty_links(m.node_group)))
+    return res
+
+
+def sty_is_on(m, ids):
+    """Стиль реально діє: Use Style увімкнено і стиль підключено."""
+    return bool(_hud_get(m, ids["Use Style"])) and _hud_get(m, ids["HUD Style"]) is not None
+
+
+def sty_link_mod(m, ids, style):
+    """Увімкнути стиль на одному модифікаторі: підключити, роздати шрифт і матеріали."""
+    sm = sty_mod(style)
+    sids = _hud_ids(sm.node_group)
+    _hud_set(m, ids["Use Style"], True)
+    _hud_set(m, ids["HUD Style"], style)
+    for k, targets in STY_PUSH.items():
+        v = _hud_get(sm, sids[k]) if k in sids else None
+        if v is None:
+            continue
+        for t in targets:
+            if t in ids:
+                _hud_set(m, ids[t], v)
+
+
+class HUD_OT_style_toggle_object(bpy.types.Operator):
+    """Увімкнути/вимкнути HUD Style для цього об'єкта (для одного блока або для всіх)"""
+    bl_idname = "hud.style_toggle_object"
+    bl_label = "Style On / Own"
+    bl_options = {'REGISTER', 'UNDO'}
+    obj_name: bpy.props.StringProperty()
+    mod_name: bpy.props.StringProperty(description="Порожньо = усі блоки об'єкта")
+    state: bpy.props.BoolProperty(default=True)
+
+    def execute(self, context):
+        ob = bpy.data.objects.get(self.obj_name)
+        if ob is None:
+            return {'CANCELLED'}
+        st = sty_get(context)
+        if self.state and st is None:
+            self.report({'WARNING'}, "У сцені немає HUD Style: спершу Add Style")
+            return {'CANCELLED'}
+        n = 0
+        for m, ids, _links in sty_obj_mods(ob):
+            if self.mod_name and m.name != self.mod_name:
+                continue
+            if self.state:
+                sty_link_mod(m, ids, st)
+            else:
+                _hud_set(m, ids["Use Style"], False)
+            n += 1
+        ob.update_tag()
+        for a in context.screen.areas:
+            a.tag_redraw()
+        return {'FINISHED'}
+
+
+def _sty_fmt(v):
+    if v is None:
+        return "—"
+    if isinstance(v, float):
+        return f"{v:.4g}"
+    return getattr(v, "name", None) or str(v)
+
+
+def _sty_short(s):
+    return s.replace(" (mm)", "") if isinstance(s, str) else s
+
+
+def sty_draw_object(layout, context, ob):
+    """Блок Style для об'єкта (розкривається): Style/Own на весь об'єкт, у кожного блока модифікатора
+    своя кнопка. Входи, якими зараз керує стиль, сірі зі значенням стилю; решта редагується як звичайно."""
+    mods = sty_obj_mods(ob)
+    if not mods:
+        return
+    st = sty_get(context)
+    sm = sty_mod(st) if st is not None else None
+    sids = _hud_ids(sm.node_group) if sm is not None else {}
+    states = [sty_is_on(m, ids) for m, ids, _l in mods]
+    key = f"rost_sty_{ob.name}"
+
+    head, body = layout.panel(key, default_closed=False)
+    head.label(text="Style", icon='BRUSHES_ALL')
+    o = head.operator("hud.style_toggle_object", text="Style", icon='LINKED', depress=all(states))
+    o.obj_name, o.mod_name, o.state = ob.name, "", True
+    o = head.operator("hud.style_toggle_object", text="Own", icon='UNLINKED', depress=not any(states))
+    o.obj_name, o.mod_name, o.state = ob.name, "", False
+    if body is None:
+        return
+    if st is None:
+        body.label(text="Немає HUD Style у сцені (HUD Style → Add Style)", icon='ERROR')
+
+    for (m, ids, links), on in zip(mods, states):
+        mh, mb = body.panel(f"{key}_{m.name}", default_closed=len(links) < 3)
+        mh.label(text=m.name.replace("GN_HUD_", ""))
+        o = mh.operator("hud.style_toggle_object", text="", icon='LINKED' if on else 'UNLINKED', depress=on)
+        o.obj_name, o.mod_name, o.state = ob.name, m.name, not on
+        if mb is None:
+            continue
+        col = mb.column(align=True)
+        for it in _hud_inputs(m.node_group):
+            nm = it.name
+            s = _hud_sock(m, it.identifier)
+            if s is None:
+                continue
+            if nm in links:
+                attr, mult = links[nm]
+                skey = STY_ATTR_INPUT.get(attr) or attr
+                sv = _hud_get(sm, sids.get(skey)) if sm is not None else None
+                tag = "← Style" if _sty_short(skey) == _sty_short(nm) else f"← {_sty_short(skey)}"
+                if on and not mult:
+                    rr = col.row()
+                    rr.enabled = False
+                    rr.label(text=f"{_sty_short(nm)}: {_sty_fmt(sv)}  {tag}", icon='LOCKED')
+                else:
+                    rr = col.row(align=True)
+                    rr.prop(s, "value", text=_sty_short(nm))
+                    if on and mult:
+                        rr.label(text=f"× {_sty_fmt(sv)}")
+            elif nm in STY_ALWAYS_OWN:
+                col.prop(s, "value", text=_sty_short(nm))
+            elif any(nm in tg for tg in STY_PUSH.values()):
+                if on:
+                    rr = col.row()
+                    rr.enabled = False
+                    rr.label(text=f"{nm}: {_sty_fmt(s.value)}  ← Style", icon='LOCKED')
+                else:
+                    col.prop(s, "value", text=nm)
+
+
 class OBJECT_PT_RossStylePanel(bpy.types.Panel):
     bl_options = {'DEFAULT_CLOSED'}
     bl_label = "HUD Style"
@@ -4995,6 +5770,7 @@ class OBJECT_PT_RossStylePanel(bpy.types.Panel):
     def draw(self, context):
         L = self.layout
         st = sty_get(context)
+        _stypreset_row(L, context.scene)
         if st is None:
             r = L.row(); r.scale_y = 1.5
             r.operator("hud.style_add", icon='ADD')
@@ -5021,9 +5797,268 @@ class OBJECT_PT_RossStylePanel(bpy.types.Panel):
         r.operator("hud.style_toggle_selected", text="Own", icon='UNLINKED').state = False
         n = len(sty_styled_mods(context.scene))
         L.label(text=f"Стильованих модифікаторів у сцені: {n}", icon='INFO')
+        ao = context.active_object
+        if ao is not None and ao != st:
+            sty_draw_object(L, context, ao)
 
 
-sty_classes = (HUD_OT_style_add, HUD_OT_style_apply, HUD_OT_style_toggle_selected, OBJECT_PT_RossStylePanel)
+# ------------------------------------------------------------------------------
+# ПРЕСЕТИ HUD Style: усі параметри стилю + шрифт + матеріали (JSON)
+# Застосування: числа в об'єкт HUD Style, шрифт/матеріали за іменем (якщо їх немає в сцені,
+# шрифт підвантажується за збереженим шляхом, матеріал шукається в бібліотеці аддона), далі
+# Apply Style (роздача шрифту й матеріалів на елементи). Якщо в сцені стилю ще немає, він
+# додається. Папка: <user scripts>/presets/rost_hud_style (або Style_Presets у власній папці).
+# ------------------------------------------------------------------------------
+_stypreset_cache = []
+_stypreset_busy = [False]
+
+
+def stypreset_dir(context):
+    return hud_preset_std_dir(context, "STYLE")
+
+
+def _stypreset_items(self, context):
+    items = []
+    try:
+        d = stypreset_dir(context)
+        if os.path.isdir(d):
+            for f in sorted(os.listdir(d), key=str.lower):
+                if f.lower().endswith(".json"):
+                    items.append((f[:-5], f[:-5], ""))
+    except Exception:
+        pass
+    if not items:
+        items = [("NONE", "— немає пресетів —", "")]
+    _stypreset_cache[:] = items
+    return _stypreset_cache
+
+
+def stypreset_capture(style, name):
+    sm = sty_mod(style)
+    data = {"version": 1, "kind": "STYLE", "name": name, "blender": bpy.app.version_string, "inputs": {}}
+    for it in _hud_inputs(sm.node_group):
+        s = _hud_sock(sm, it.identifier)
+        if s is None:
+            continue
+        v = s.value
+        e = {"type": it.socket_type, "value": _hud_ser(v)}
+        if isinstance(v, bpy.types.VectorFont) and v.filepath and v.filepath != "<builtin>":
+            e["filepath"] = v.filepath
+        data["inputs"][it.name] = e
+    return data
+
+
+def _sty_find_font(name, filepath):
+    f = bpy.data.fonts.get(name)
+    if f is not None:
+        return f
+    if filepath:
+        try:
+            p = bpy.path.abspath(filepath)
+            if os.path.exists(p):
+                return bpy.data.fonts.load(p, check_existing=True)
+        except Exception as e:
+            print("[HUD] font load:", e)
+    return None
+
+
+def _sty_find_material(context, name):
+    m = bpy.data.materials.get(name)
+    if m is not None:
+        return m
+    # шукаємо в .blend бібліотеки аддона (library/HUD і library)
+    hud_dir = os.path.dirname(sty_lib_path(context))
+    for d in (hud_dir, os.path.dirname(hud_dir)):
+        if not os.path.isdir(d):
+            continue
+        for f in sorted(os.listdir(d)):
+            if not f.lower().endswith(".blend"):
+                continue
+            p = os.path.join(d, f)
+            try:
+                with bpy.data.libraries.load(p, link=False) as (src, dst):
+                    if name not in src.materials:
+                        continue
+                    before = {n: set(x.name for x in getattr(bpy.data, n))
+                              for n in ("node_groups", "materials", "fonts", "images", "objects")}
+                    dst.materials = [name]
+                _hud_dedupe(before)
+                m = bpy.data.materials.get(name)
+                if m is not None:
+                    return m
+            except Exception as e:
+                print("[HUD] material search", p, e)
+    return None
+
+
+def stypreset_apply(context, data):
+    """Записати пресет у HUD Style сцени (створює стиль, якщо його немає) і роздати шрифт/матеріали.
+    Повертає (кількість елементів, список того, що не знайдено) або (None, текст помилки)."""
+    st = sty_get(context)
+    if st is None:
+        bpy.ops.hud.style_add()
+        st = sty_get(context)
+        if st is None:
+            return None, "Не вдалося додати HUD Style"
+    sm = sty_mod(st)
+    ids = _hud_ids(sm.node_group)
+    miss = []
+    for nm, e in data.get("inputs", {}).items():
+        if nm not in ids:
+            continue
+        v = e.get("value")
+        if isinstance(v, dict) and "__id__" in v:
+            kind, name = v.get("__id__"), v.get("name")
+            if kind == "Material":
+                v = _sty_find_material(context, name)
+            elif kind == "VectorFont":
+                v = _sty_find_font(name, e.get("filepath"))
+            else:
+                v = None
+            if v is None:
+                miss.append(name)
+                continue
+        _hud_set(sm, ids[nm], v)
+    st.update_tag()
+    n = sty_apply(context.scene, st, push=True)
+    return n, miss
+
+
+def stypreset_apply_name(context, name):
+    p = os.path.join(stypreset_dir(context), name + ".json")
+    if not os.path.exists(p):
+        return None, "Файл пресету не знайдено"
+    with open(p, encoding="utf-8") as f:
+        data = json.load(f)
+    return stypreset_apply(context, data)
+
+
+def _stypreset_update(self, context):
+    if _stypreset_busy[0]:
+        return
+    name = context.scene.hud_sty_preset
+    if name in ("", "NONE"):
+        return
+    stypreset_apply_name(context, name)
+
+
+def _stypreset_set(context, name):
+    _stypreset_busy[0] = True
+    try:
+        context.scene.hud_sty_preset = name
+    finally:
+        _stypreset_busy[0] = False
+
+
+class HUD_OT_stypreset_save(bpy.types.Operator):
+    """Зберегти поточний HUD Style (числа, шрифт, матеріали) як пресет"""
+    bl_idname = "hud.stypreset_save"
+    bl_label = "Save HUD Style Preset"
+
+    preset_name: bpy.props.StringProperty(name="Назва", default="My Style")
+
+    @classmethod
+    def poll(cls, context):
+        return sty_get(context) is not None
+
+    def invoke(self, context, event):
+        cur = getattr(context.scene, "hud_sty_preset", "NONE")
+        if cur and cur != "NONE":
+            self.preset_name = cur
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        st = sty_get(context)
+        if st is None:
+            self.report({'ERROR'}, "Немає HUD Style")
+            return {'CANCELLED'}
+        name = re.sub(r'[\\/:*?"<>|]', "_", self.preset_name).strip()
+        if not name:
+            return {'CANCELLED'}
+        d = stypreset_dir(context)
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, name + ".json")
+        existed = os.path.exists(p)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(stypreset_capture(st, name), f, ensure_ascii=False, indent=2)
+        _stypreset_set(context, name)
+        self.report({'INFO'}, ("Перезаписано: " if existed else "Збережено: ") + name)
+        return {'FINISHED'}
+
+
+class HUD_OT_stypreset_apply(bpy.types.Operator):
+    """Застосувати вибраний пресет до HUD Style цієї сцени (стиль додається, якщо його ще немає)"""
+    bl_idname = "hud.stypreset_apply"
+    bl_label = "Apply HUD Style Preset"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        name = getattr(context.scene, "hud_sty_preset", "NONE")
+        if name in ("", "NONE"):
+            self.report({'WARNING'}, "Пресет не вибрано")
+            return {'CANCELLED'}
+        n, extra = stypreset_apply_name(context, name)
+        if n is None:
+            self.report({'ERROR'}, extra)
+            return {'CANCELLED'}
+        msg = f"Пресет «{name}» → елементів: {n}"
+        if extra:
+            msg += ". Не знайдено: " + ", ".join(extra)
+        self.report({'WARNING'} if extra else {'INFO'}, msg)
+        return {'FINISHED'}
+
+
+class HUD_OT_stypreset_delete(bpy.types.Operator):
+    """Прибрати пресет (файл переноситься в підпапку _deleted)"""
+    bl_idname = "hud.stypreset_delete"
+    bl_label = "Delete HUD Style Preset"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(self, event)
+
+    def execute(self, context):
+        name = getattr(context.scene, "hud_sty_preset", "NONE")
+        if name in ("", "NONE"):
+            return {'CANCELLED'}
+        d = stypreset_dir(context)
+        src = os.path.join(d, name + ".json")
+        if os.path.exists(src):
+            dd = os.path.join(d, "_deleted")
+            os.makedirs(dd, exist_ok=True)
+            os.replace(src, os.path.join(dd, f"{name}_{time.strftime('%Y%m%d_%H%M%S')}.json"))
+        items = _stypreset_items(None, context)
+        _stypreset_set(context, items[0][0])
+        self.report({'INFO'}, f"Пресет «{name}» перенесено в _deleted")
+        return {'FINISHED'}
+
+
+class HUD_OT_stypreset_folder(bpy.types.Operator):
+    """Відкрити папку пресетів HUD Style"""
+    bl_idname = "hud.stypreset_folder"
+    bl_label = "Open HUD Style Presets Folder"
+
+    def execute(self, context):
+        d = stypreset_dir(context)
+        os.makedirs(d, exist_ok=True)
+        try:
+            os.startfile(d)
+        except Exception:
+            bpy.ops.wm.path_open(filepath=d)
+        return {'FINISHED'}
+
+
+def _stypreset_row(layout, sc):
+    r = layout.row(align=True)
+    r.prop(sc, "hud_sty_preset", text="", icon='PRESET')
+    for idn, ic in (("hud.stypreset_apply", 'IMPORT'), ("hud.stypreset_save", 'ADD'),
+                    ("hud.stypreset_delete", 'TRASH'), ("hud.stypreset_folder", 'FILE_FOLDER')):
+        r.operator(idn, text="", icon=ic)
+
+
+sty_classes = (HUD_OT_style_add, HUD_OT_style_apply, HUD_OT_style_toggle_selected,
+               HUD_OT_style_toggle_object,
+               HUD_OT_stypreset_save, HUD_OT_stypreset_apply, HUD_OT_stypreset_delete,
+               HUD_OT_stypreset_folder, OBJECT_PT_RossStylePanel)
 
 
 def sty_register():
@@ -5031,11 +6066,15 @@ def sty_register():
         bpy.utils.register_class(cls)
     bpy.types.Scene.hud_style = bpy.props.PointerProperty(
         name="HUD Style", type=bpy.types.Object, poll=lambda self, o: sty_is_style(o))
+    bpy.types.Scene.hud_sty_preset = bpy.props.EnumProperty(
+        name="HUD Style Preset", items=_stypreset_items, update=_stypreset_update)
 
 
 def sty_unregister():
     if hasattr(bpy.types.Scene, "hud_style"):
         del bpy.types.Scene.hud_style
+    if hasattr(bpy.types.Scene, "hud_sty_preset"):
+        del bpy.types.Scene.hud_sty_preset
     for cls in reversed(sty_classes):
         bpy.utils.unregister_class(cls)
 
@@ -5451,7 +6490,8 @@ VC_SHAPES = (("Sphere", 'MESH_UVSPHERE'), ("Box", 'MESH_CUBE'), ("Cylinder", 'ME
 VC_PART_MAP = {"Shape": "Shape", "Radius (mm)": "Radius (mm)", "Size X (mm)": "Size X (mm)",
                "Size Y (mm)": "Size Y (mm)", "Size Z (mm)": "Size Z (mm)", "Resolution": "Resolution",
                "Flip Side": "Flip Side", "Hole Tolerant": "Close Gaps", "Real Cap": "Real Cap",
-               "Opacity": "Ghost Wire", "Thickness (mm)": "Wire (mm)", "Angle": "Wire Angle"}
+               "Opacity": "Ghost Wire", "Thickness (mm)": "Wire (mm)", "Angle": "Wire Angle",
+               "Pivot X": "Pivot X", "Pivot Y": "Pivot Y", "Pivot Z": "Pivot Z"}
 
 
 def vc_lib_path(context):
@@ -5559,6 +6599,7 @@ def vc_part_add(obj, cut):
         new = False
     else:
         w = obj.modifiers.new(f"{VC_MOD} · {cut.name}", 'NODES')
+        _no_deform_blur(obj)
         w.node_group = g
         wids = _hud_ids(g)
         for it in _hud_inputs(g):
@@ -5753,6 +6794,58 @@ class HUD_OT_vc_shape(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class HUD_OT_vc_pivot(bpy.types.Operator):
+    """Перенести початок координат (точку масштабу) різака на грань; форма лишається на місці"""
+    bl_idname = "hud.vc_pivot"
+    bl_label = "Pivot"
+    bl_options = {'REGISTER', 'UNDO'}
+    axis: bpy.props.EnumProperty(items=(("X", "X", ""), ("Y", "Y", ""), ("Z", "Z", "")), default="X")
+    value: bpy.props.FloatProperty(default=0.0, min=-1.0, max=1.0)
+
+    @classmethod
+    def poll(cls, context):
+        return vc_get(context) is not None
+
+    def execute(self, context):
+        from mathutils import Vector
+        cut = vc_get(context)
+        m = sec_mod(cut)
+        ids = _hud_ids(m.node_group)
+        pk = "Pivot " + self.axis
+        if pk not in ids:
+            self.report({'ERROR'}, "Немає входу Pivot: натисни Update HUD from Library")
+            return {'CANCELLED'}
+        shape = int(_hud_get(m, ids["Shape"]))
+        if shape == 3:
+            self.report({'WARNING'}, "Для Custom півот не використовується (береться origin твого об'єкта)")
+            return {'CANCELLED'}
+        r = _hud_get(m, ids["Radius (mm)"]) * 0.001
+        hx, hy, hz = (_hud_get(m, ids[k]) * 0.0005 for k in ("Size X (mm)", "Size Y (mm)", "Size Z (mm)"))
+        half = (hx, hy, hz) if shape == 1 else ((r, r, hz) if shape == 2 else (r, r, r))
+        i = "XYZ".index(self.axis)
+        p_old = _hud_get(m, ids[pk])
+        dl = Vector((0.0, 0.0, 0.0))
+        dl[i] = (-p_old + self.value) * half[i]          # off_old - off_new
+        d = cut.matrix_basis.to_3x3() @ dl
+        ad = cut.animation_data
+        if ad is not None and ad.action is not None:
+            for fc in _hud_action_fcurves(ad.action):
+                if fc.data_path == "location" and fc.array_index < 3:
+                    dv = d[fc.array_index]
+                    for kp in fc.keyframe_points:
+                        kp.co.y += dv
+                        kp.handle_left.y += dv
+                        kp.handle_right.y += dv
+                    fc.update()
+        if cut.constraints or (ad is not None and ad.drivers):
+            self.report({'WARNING'}, "На різаку є констрейнти/драйвери: перевір його положення")
+        cut.location = cut.location + d
+        _hud_set(m, ids[pk], self.value)
+        cut.update_tag()
+        context.view_layer.update()
+        return {'FINISHED'}
+
+
 class OBJECT_PT_RossVolumeCutPanel(bpy.types.Panel):
     bl_options = {'DEFAULT_CLOSED'}
     bl_label = "HUD Volume Cut"
@@ -5803,6 +6896,16 @@ class OBJECT_PT_RossVolumeCutPanel(bpy.types.Panel):
                 _props(box, (("Radius (mm)", None), ("Size Z (mm)", "Height (mm)")))
             else:
                 _props(box, (("Custom Object", "Cutter Mesh"),))
+            if cur != 3 and "Pivot X" in ids:
+                pc = box.column(align=True)
+                pc.label(text="Pivot: від якої грані росте Scale", icon='PIVOT_BOUNDBOX')
+                for ax in "XYZ":
+                    pv = _hud_get(m, ids["Pivot " + ax])
+                    pr = pc.row(align=True)
+                    for lab, val in ((f"- {ax}", -1.0), ("Center", 0.0), (f"+ {ax}", 1.0)):
+                        po = pr.operator("hud.vc_pivot", text=lab, depress=abs(pv - val) < 1e-4)
+                        po.axis = ax
+                        po.value = val
             _props(box, (("Enable", None), ("Flip Side", "Cut Outside (keep inside)"), ("Frame Opacity", None)))
 
             def _switch(layout, use_nm, mat_nm):
@@ -5863,7 +6966,7 @@ class OBJECT_PT_RossVolumeCutPanel(bpy.types.Panel):
             b.label(text="Зроби різак активним", icon='INFO')
 
 
-vc_classes = (HUD_OT_vc_add, HUD_OT_vc_apply, HUD_OT_vc_remove, HUD_OT_vc_refresh, HUD_OT_vc_shape,
+vc_classes = (HUD_OT_vc_add, HUD_OT_vc_apply, HUD_OT_vc_remove, HUD_OT_vc_refresh, HUD_OT_vc_shape, HUD_OT_vc_pivot,
               OBJECT_PT_RossVolumeCutPanel)
 
 
@@ -7089,6 +8192,8 @@ def register():
         _RP_EMBEDDED[0] = True
     from . import reveal_passes as _rv
     _rv.register()
+    from . import glass_reveal as _gr
+    _gr.register()
     bpy.utils.register_class(CADRIG_Settings)
     bpy.types.Scene.cadrig_settings = bpy.props.PointerProperty(type=CADRIG_Settings)
     bpy.types.Scene.fx_original_bg_strength = bpy.props.FloatProperty(name="Original BG Strength", default=1.0)
@@ -7102,6 +8207,7 @@ def register():
     )
     for cls in classes:
         bpy.utils.register_class(cls)
+    _hud_autopanel_register()
     hud_register()
     sec_register()
     vc_register()
@@ -7116,6 +8222,8 @@ def unregister():
         _rp.unregister()
         _RP_EMBEDDED[0] = False
     exm_unregister()
+    from . import glass_reveal as _gr
+    _gr.unregister()
     from . import reveal_passes as _rv
     _rv.unregister()
     lgt_unregister()
@@ -7124,6 +8232,7 @@ def unregister():
     vc_unregister()
     sec_unregister()
     hud_unregister()
+    _hud_autopanel_unregister()
     del bpy.types.Scene.fx_original_bg_strength
     del bpy.types.Scene.fx_bg_saved
     del bpy.types.Scene.fx_active_group_name
