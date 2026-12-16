@@ -1,6 +1,6 @@
-# Rost Reveal Passes (вбудовано в Rost Production Tools 4.4)
-# SHELL -> копії (alternative), три view layer-и (original / alternative / line)
-# + композитор з редагованими нодами і multilayer EXR (original, alternative, line, object_mask).
+# Rost Reveal Passes (built into Rost Production Tools 4.4)
+# SHELL -> copies (alternative), three view layers (original / alternative / line)
+# + a compositor with editable nodes and a multilayer EXR (original, alternative, line, object_mask).
 
 import bpy
 from bpy.props import (BoolProperty, StringProperty, FloatProperty, PointerProperty, EnumProperty)
@@ -44,13 +44,13 @@ def _get_layer(scene, name):
 
 
 def _shell_meshes(st):
-    """Меші SHELL без об'єктів KEEP (KEEP лишається як є, навіть якщо лежить і в SHELL)."""
+    """SHELL meshes without the KEEP objects (KEEP stays as is, even if it is also inside SHELL)."""
     keep = set(st.keep.all_objects) if st.keep else set()
     return [o for o in st.shell.all_objects if o.type == 'MESH' and o not in keep]
 
 
 def _drive_inputs(node, empty):
-    """Входи групи Gradient Mask керуються custom-властивостями Empty (як у fx.apply_mask)."""
+    """The Gradient Mask group inputs are driven by custom properties of the Empty (as in fx.apply_mask)."""
     for i, sock in enumerate(node.inputs):
         if sock.is_linked or not hasattr(sock, "default_value"):
             continue
@@ -90,8 +90,8 @@ TRANS_KEY = "Transition Width"
 
 
 def _expose_transition(tree, default, seen=None):
-    """Проводить вхід 'Transition Width' від групи до Distortion усіх Wave Texture всередині.
-    Повертає True, якщо дерево (або вкладене) має Wave Texture."""
+    """Routes the 'Transition Width' input from the group to the Distortion of every Wave Texture inside.
+    Returns True if the tree (or a nested one) has a Wave Texture."""
     seen = seen if seen is not None else {}
     if tree.name in seen:
         return seen[tree.name]
@@ -127,7 +127,7 @@ def _expose_transition(tree, default, seen=None):
 
 
 def _setup_transition(empty):
-    """Ширина зони розсипання: custom-властивість Empty 'Transition Width' (Distortion у Wave Texture)."""
+    """Width of the dissolve zone: the Empty custom property 'Transition Width' (Distortion in the Wave Texture)."""
     root = bpy.data.node_groups.get(empty.get("fx_linked_group", ""))
     if root is None:
         return
@@ -237,16 +237,16 @@ K_MODE = "Mask Mode"
 K_INV = "Shape Invert"
 K_SOFT = "Shape Softness"
 SHAPE_ITEMS = (
-    ('SPHERE', "Sphere", "Сфера (радіус 1 при Scale 1)", 'MESH_UVSPHERE', 0),
-    ('BOX', "Box", "Куб (півсторона 1 при Scale 1)", 'MESH_CUBE', 1),
-    ('CYLINDER', "Cylinder", "Циліндр уздовж Z (радіус 1, півдовжина 1 при Scale 1)", 'MESH_CYLINDER', 2),
-    ('CAPSULE', "Capsule", "Капсула уздовж Z (радіус 1, прямий відрізок 2 при Scale 1)", 'MESH_CAPSULE', 3),
+    ('SPHERE', "Sphere", "Sphere (radius 1 at Scale 1)", 'MESH_UVSPHERE', 0),
+    ('BOX', "Box", "Cube (half-side 1 at Scale 1)", 'MESH_CUBE', 1),
+    ('CYLINDER', "Cylinder", "Cylinder along Z (radius 1, half-length 1 at Scale 1)", 'MESH_CYLINDER', 2),
+    ('CAPSULE', "Capsule", "Capsule along Z (radius 1, straight segment 2 at Scale 1)", 'MESH_CAPSULE', 3),
 )
 SHAPE_IDX = {i[0]: i[4] for i in SHAPE_ITEMS}
 
 
 class _B:
-    """Мала обгортка для побудови нод із авторозкладкою."""
+    """A small wrapper for building nodes with auto layout."""
 
     def __init__(self, tree, prefix="", x0=0, y0=0):
         self.t = tree
@@ -303,8 +303,8 @@ class _B:
 
 
 def _sdf_group():
-    """Група RV_ShapeSDF: знакова відстань до фігури в її локальному просторі.
-    Входи: P (Texture Coordinate > Object фігури), Shape = (тип 0..3, масштаб, увімкнено)."""
+    """The RV_ShapeSDF group: signed distance to a shape in its local space.
+    Inputs: P (Texture Coordinate > Object of the shape), Shape = (type 0..3, scale, enabled)."""
     g = bpy.data.node_groups.get(SDF_GROUP)
     if g is not None and g.get("rv_ver") == SDF_VER:
         return g
@@ -334,7 +334,7 @@ def _sdf_group():
     mx = b.math('MAXIMUM', b.math('MAXIMUM', qx, qy), qz)
     qp = b.vec('MAXIMUM', q, (0.0, 0.0, 0.0)).outputs['Vector']
     dB = b.math('ADD', b.vlen(qp), b.math('MINIMUM', mx, 0.0))
-    # cylinder (вісь Z)
+    # cylinder (Z axis)
     dxy = b.math('SUBTRACT', b.vlen(b.comb(px, py, 0.0)), 1.0)
     dz = b.math('SUBTRACT', b.math('ABSOLUTE', pz), 1.0)
     mn = b.math('MINIMUM', b.math('MAXIMUM', dxy, dz), 0.0)
@@ -342,10 +342,10 @@ def _sdf_group():
     az = b.math('MAXIMUM', dz, 0.0)
     ln = b.math('SQRT', b.math('ADD', b.math('MULTIPLY', ax, ax), b.math('MULTIPLY', az, az)))
     dC = b.math('ADD', ln, mn)
-    # capsule (вісь Z, відрізок -1..1)
+    # capsule (Z axis, segment -1..1)
     cz = b.math('MINIMUM', b.math('MAXIMUM', pz, -1.0), 1.0)
     dK = b.math('SUBTRACT', b.vlen(b.comb(px, py, b.math('SUBTRACT', pz, cz))), 1.0)
-    # вибір за типом
+    # selection by type
     w = [b.math('COMPARE', tp, float(i), 0.5) for i in range(4)]
     d = b.math('MULTIPLY_ADD', dS, w[0],
                b.math('MULTIPLY_ADD', dB, w[1],
@@ -357,7 +357,7 @@ def _sdf_group():
 
 
 def _expose_chain(tree, key, stype, default, seen=None):
-    """Додає вхід key у всі групи від кореня до групи з Wave Texture і з'єднує їх."""
+    """Adds a key input to every group from the root down to the group with the Wave Texture and connects them."""
     seen = seen if seen is not None else {}
     if tree.name in seen:
         return seen[tree.name]
@@ -403,7 +403,7 @@ def _leaf_trees(root, seen=None):
 
 
 def _setup_shape_mask(leaf, objs):
-    """У групі з Wave Texture: Z-координата хвилі береться або від площини (Empty), або від відстані до фігур."""
+    """In the group with the Wave Texture: the wave Z coordinate comes either from the plane (Empty) or from the distance to the shapes."""
     waves = [n for n in leaf.nodes if n.bl_idname == 'ShaderNodeTexWave']
     mapn = leaf.nodes.get('Mapping')
     gin = next((n for n in leaf.nodes if n.bl_idname == 'NodeGroupInput'), None)
@@ -501,7 +501,7 @@ def _drive_shape_slot(e, key, o):
 
 
 def _setup_shapes(sc, st):
-    """Колекція RV_Shapes -> слоти Shape 1..8 на Empty, входи в групах, нода SDF у Gradient Mask."""
+    """The RV_Shapes collection -> Shape 1..8 slots on the Empty, inputs in the groups, the SDF node in Gradient Mask."""
     e = st.empty
     if e is None:
         return 0
@@ -544,8 +544,8 @@ SFX_WIRE = ".wire"
 
 
 def _wire_sync(sc, st, alt_mat):
-    """Колекція SHELL_wire: копії деталей SHELL зі спільним мешем, усі вимкнені (hide_render, hide_viewport).
-    Існуючі копії (модифікатори, матеріали) не чіпаємо: додаємо відсутні, прибираємо зайві."""
+    """The SHELL_wire collection: copies of the SHELL parts sharing the mesh, all disabled (hide_render, hide_viewport).
+    Existing copies (modifiers, materials) are not touched: missing ones are added, extra ones removed."""
     wc = bpy.data.collections.get(COLL_WIRE)
     if wc is None:
         wc = bpy.data.collections.new(COLL_WIRE)
@@ -656,7 +656,7 @@ def _apply_layers(sc, st, ac, line_mat):
     vl_a = _get_layer(sc, LAYER_ALT)
     vl_l = _get_layer(sc, LAYER_LINE)
 
-    # original: тільки без копій
+    # original: without copies only
     lc = _lc_find(vl_o.layer_collection, ac)
     if lc:
         lc.exclude = True
@@ -668,7 +668,7 @@ def _apply_layers(sc, st, ac, line_mat):
     vl_o.use_pass_cryptomatte_material = True
     vl_o.pass_cryptomatte_depth = 4
 
-    # alternative: без SHELL і без колекцій, де лежать об'єкти SHELL; KEEP і копії лишаються
+    # alternative: without SHELL and without the collections that hold SHELL objects; KEEP and the copies stay
     def walk_alt(lc0):
         for ch in lc0.children:
             c = ch.collection
@@ -683,7 +683,7 @@ def _apply_layers(sc, st, ac, line_mat):
                 walk_alt(ch)
     walk_alt(vl_a.layer_collection)
 
-    # line: лише SHELL + KEEP (KEEP = holdout), решта вимкнена, світла немає
+    # line: only SHELL + KEEP (KEEP = holdout), everything else off, no lights
     def walk_line(lc0):
         for ch in lc0.children:
             c = ch.collection
@@ -775,7 +775,7 @@ def _build_compositor(sc, st, reset=False):
         for nm, s in src.items():
             if nm in by:
                 links.new(s, fo.inputs[by[nm]])
-    # F12 показує original, якщо вихід композитора вільний
+    # F12 shows original if the compositor output is free
     from . import _compositor_output_sockets
     for sock in _compositor_output_sockets(tree):
         link_once(rls["original"].outputs['Image'], sock)
@@ -786,22 +786,22 @@ def _build_compositor(sc, st, reset=False):
 # ------------------------------------------------------------------ properties
 class ROSTRV_Settings(bpy.types.PropertyGroup):
     shell: PointerProperty(type=bpy.types.Collection, name="SHELL",
-                           description="Меші, що стають склом / іншим матеріалом (зникають в original)")
+                           description="Meshes that become glass / another material (vanish in original)")
     keep: PointerProperty(type=bpy.types.Collection, name="KEEP",
-                          description="Меші, що лишаються як є (видно у всіх шарах, у line - holdout)")
+                          description="Meshes that stay as they are (visible on all layers, holdout in line)")
     empty: PointerProperty(type=bpy.types.Object, name="Gradient Empty",
                            poll=lambda self, o: o.type == 'EMPTY',
-                           description="Empty активного Gradient Mask (Gradient_Direction)")
-    original_layer: StringProperty(name="Original layer", description="View layer з оригінальними матеріалами та маскою")
+                           description="Empty of the active Gradient Mask (Gradient_Direction)")
+    original_layer: StringProperty(name="Original layer", description="View layer with the original materials and the mask")
     alt_material: PointerProperty(type=bpy.types.Material, name="Alternative material",
-                                  description="Матеріал для alternative-проходу (скло або будь-що). Порожньо = RV_Alt_Glass")
+                                  description="Material for the alternative pass (glass or anything). Empty = RV_Alt_Glass")
     wire_thickness: FloatProperty(name="Thickness", default=0.0008, min=0.0, precision=4, unit='LENGTH',
                                   update=_upd_wire)
-    mask_source: EnumProperty(name="Mask", items=(('PLANE', "Plane", "Площина (Empty Gradient_Direction)"),
-                                                  ('SHAPES', "Shapes", "Фігури з колекції RV_Shapes")),
+    mask_source: EnumProperty(name="Mask", items=(('PLANE', "Plane", "Plane (Empty Gradient_Direction)"),
+                                                  ('SHAPES', "Shapes", "Shapes from the RV_Shapes collection")),
                               default='PLANE', update=_upd_mask)
     shape_invert: BoolProperty(name="Invert", default=False, update=_upd_mask,
-                               description="Інвертувати: ефект зовні фігур замість усередині")
+                               description="Invert: the effect outside the shapes instead of inside")
     show_adv: BoolProperty(name="Advanced", default=False)
     output_dir: StringProperty(name="Output", subtype='DIR_PATH', default="//renders/reveal/")
 
@@ -810,8 +810,8 @@ class ROSTRV_Settings(bpy.types.PropertyGroup):
 class ROSTRV_OT_build(bpy.types.Operator):
     bl_idname = "rost_rv.build"
     bl_label = "Build / Update"
-    bl_description = ("Створити або оновити: копії SHELL, view layer-и alternative і line, "
-                      "матеріал лінії, Cryptomatte-маску й ноди композитора. Наявні ноди RV_ не перезаписує")
+    bl_description = ("Create or update: SHELL copies, the alternative and line view layers, "
+                      "the line material, the Cryptomatte mask and the compositor nodes. Existing RV_ nodes are not overwritten")
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -819,35 +819,35 @@ class ROSTRV_OT_build(bpy.types.Operator):
         sc = context.scene
         st = sc.rost_rv
         if not st.shell or not st.keep:
-            self.report({'ERROR'}, "Вкажи колекції SHELL і KEEP")
+            self.report({'ERROR'}, "Specify the SHELL and KEEP collections")
             return {'CANCELLED'}
         targets = _shell_meshes(st)
         if not targets:
-            self.report({'ERROR'}, "У SHELL немає мешів (за вирахуванням KEEP)")
+            self.report({'ERROR'}, "SHELL has no meshes (after subtracting KEEP)")
             return {'CANCELLED'}
         cur = context.view_layer.name
         if st.original_layer not in sc.view_layers or st.original_layer in (LAYER_ALT, LAYER_LINE):
             if cur in (LAYER_ALT, LAYER_LINE):
-                self.report({'ERROR'}, "Перейди на свій оригінальний view layer і натисни Build")
+                self.report({'ERROR'}, "Switch to your original view layer and press Build")
                 return {'CANCELLED'}
             st.original_layer = cur
 
-        # 1) Gradient-інструмент: створюємо, якщо ще немає
+        # 1) Gradient tool: create it if it does not exist yet
         if (st.empty is not None and "fx_linked_group" not in st.empty
                 and st.empty.name == sc.fx_active_empty_name and sc.fx_active_group_name):
             st.empty["fx_linked_group"] = sc.fx_active_group_name
         grp_ok = st.empty is not None and bpy.data.node_groups.get(st.empty.get("fx_linked_group", "")) is not None
         if not grp_ok:
             if 'FINISHED' not in bpy.ops.fx.create_new_instance():
-                self.report({'ERROR'}, "Не вдалося створити Gradient-інструмент")
+                self.report({'ERROR'}, "Could not create the Gradient tool")
                 return {'CANCELLED'}
             st.empty = bpy.data.objects.get(sc.fx_active_empty_name)
         else:
             sc.fx_active_empty_name = st.empty.name
             sc.fx_active_group_name = st.empty["fx_linked_group"]
 
-        # 2) маска на матеріали SHELL (локалізація Library Override + Surface Mode).
-        #    Композитор Gradient Mask при цьому не чіпаємо: його будуємо самі (RV_*)
+        # 2) the mask on the SHELL materials (Library Override localisation + Surface Mode).
+        #    The Gradient Mask compositor is not touched here: we build our own (RV_*)
         pkg = sys.modules[__package__]
         saved = (pkg.setup_compositor, pkg.ensure_comp_output)
         pkg.setup_compositor = lambda scene: None
@@ -859,24 +859,24 @@ class ROSTRV_OT_build(bpy.types.Operator):
         finally:
             pkg.setup_compositor, pkg.ensure_comp_output = saved
 
-        # стартова ширина лінії (у шаблоні групи 0 = лінії не видно)
+        # start line width (0 in the group template = the line is not visible)
         if st.empty.get("Line Border Size", 0.0) == 0.0:
             st.empty["Line Border Size"] = 0.03
 
         _setup_transition(st.empty)
         _setup_shapes(sc, st)
 
-        # 3) лінія, копії, шари, композитор
+        # 3) line, copies, layers, compositor
         line_mat = _make_line_material(st.empty)
         if line_mat is None:
-            self.report({'ERROR'}, "Група Gradient Mask не знайдена")
+            self.report({'ERROR'}, "Gradient Mask group not found")
             return {'CANCELLED'}
         alt_mat = st.alt_material or _make_alt_material()
         ac, n = _build_copies(sc, st, alt_mat)
         _wire_sync(sc, st, alt_mat)
         _apply_layers(sc, st, ac, line_mat)
         _build_compositor(sc, st)
-        sc["rost_rv_status"] = "Копій: %d. Шари: %s / %s / %s" % (n, st.original_layer, LAYER_ALT, LAYER_LINE)
+        sc["rost_rv_status"] = "Copies: %d. Layers: %s / %s / %s" % (n, st.original_layer, LAYER_ALT, LAYER_LINE)
         self.report({'INFO'}, sc["rost_rv_status"])
         return {'FINISHED'}
 
@@ -884,13 +884,13 @@ class ROSTRV_OT_build(bpy.types.Operator):
 class ROSTRV_OT_select_gradient(bpy.types.Operator):
     bl_idname = "rost_rv.select_gradient"
     bl_label = "Select Gradient"
-    bl_description = "Виділити Empty градієнта (його рухають і анімують, щоб проявлявся шел)"
+    bl_description = "Select the gradient Empty (move and animate it to reveal the shell)"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         e = context.scene.rost_rv.empty
         if e is None or e.name not in context.view_layer.objects:
-            self.report({'WARNING'}, "Empty ще не створено або його немає в цьому view layer")
+            self.report({'WARNING'}, "The Empty has not been created yet or is not in this view layer")
             return {'CANCELLED'}
         for o in context.view_layer.objects:
             o.select_set(False)
@@ -902,13 +902,13 @@ class ROSTRV_OT_select_gradient(bpy.types.Operator):
 class ROSTRV_OT_reset_comp(bpy.types.Operator):
     bl_idname = "rost_rv.reset_comp"
     bl_label = "Reset Compositor Nodes"
-    bl_description = "Видалити ноди RV_ і створити їх заново (твої правки в них буде втрачено)"
+    bl_description = "Delete the RV_ nodes and recreate them (your edits in them will be lost)"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         st = context.scene.rost_rv
         if not st.shell:
-            self.report({'ERROR'}, "Спочатку вкажи SHELL")
+            self.report({'ERROR'}, "Specify SHELL first")
             return {'CANCELLED'}
         if st.original_layer not in context.scene.view_layers:
             st.original_layer = context.view_layer.name
@@ -919,7 +919,7 @@ class ROSTRV_OT_reset_comp(bpy.types.Operator):
 class ROSTRV_OT_refresh_mask(bpy.types.Operator):
     bl_idname = "rost_rv.refresh_mask"
     bl_label = "Refresh object_mask"
-    bl_description = "Оновити список матеріалів SHELL у Cryptomatte-вузлі object_mask"
+    bl_description = "Refresh the SHELL material list in the object_mask Cryptomatte node"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -928,7 +928,7 @@ class ROSTRV_OT_refresh_mask(bpy.types.Operator):
         tree = _tree(sc)
         cr = tree.nodes.get(PFX + "ObjectMask")
         if cr is None or not st.shell:
-            self.report({'WARNING'}, "Немає вузла RV_ObjectMask або SHELL")
+            self.report({'WARNING'}, "No RV_ObjectMask node or SHELL")
             return {'CANCELLED'}
         cr.matte_id = _shell_material_ids(st)
         return {'FINISHED'}
@@ -937,8 +937,8 @@ class ROSTRV_OT_refresh_mask(bpy.types.Operator):
 class ROSTRV_OT_remove(bpy.types.Operator):
     bl_idname = "rost_rv.remove"
     bl_label = "Remove Reveal Setup"
-    bl_description = ("Видалити копії, колекцію SHELL_alternative, view layer-и alternative/line, "
-                      "ноди RV_ і створені матеріали. Original layer не чіпає")
+    bl_description = ("Delete the copies, the SHELL_alternative collection, the alternative/line view layers, "
+                      "the RV_ nodes and the created materials. The original layer is not touched")
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -965,7 +965,7 @@ class ROSTRV_OT_remove(bpy.types.Operator):
             m = bpy.data.materials.get(nm)
             if m and m.users == 0:
                 bpy.data.materials.remove(m)
-        sc["rost_rv_status"] = "Reveal setup видалено"
+        sc["rost_rv_status"] = "Reveal setup removed"
         return {'FINISHED'}
 
 
@@ -973,7 +973,7 @@ class ROSTRV_OT_remove(bpy.types.Operator):
 class ROSTRV_OT_add_shape(bpy.types.Operator):
     bl_idname = "rost_rv.add_shape"
     bl_label = "Add Shape"
-    bl_description = "Додати фігуру маски в колекцію RV_Shapes (у позицію 3D-курсора)"
+    bl_description = "Add a mask shape to the RV_Shapes collection (at the 3D cursor position)"
     bl_options = {'REGISTER', 'UNDO'}
     kind: EnumProperty(items=SHAPE_ITEMS, default='SPHERE')
 
@@ -982,7 +982,7 @@ class ROSTRV_OT_add_shape(bpy.types.Operator):
         st = sc.rost_rv
         coll = _shapes_coll(sc)
         if len(coll.all_objects) >= MAX_SHAPES:
-            self.report({'WARNING'}, "Максимум %d фігур" % MAX_SHAPES)
+            self.report({'WARNING'}, "Maximum %d shapes" % MAX_SHAPES)
             return {'CANCELLED'}
         o = bpy.data.objects.new("RV_" + self.kind.title(), _shape_mesh(self.kind))
         coll.objects.link(o)
@@ -1017,25 +1017,25 @@ class ROSTRV_OT_remove_shape(bpy.types.Operator):
 class ROSTRV_OT_update_shapes(bpy.types.Operator):
     bl_idname = "rost_rv.update_shapes"
     bl_label = "Update Shapes"
-    bl_description = "Перечитати колекцію RV_Shapes (якщо перетягнув туди свій об'єкт або змінив склад)"
+    bl_description = "Re-read the RV_Shapes collection (if you dragged your own object into it or changed its contents)"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         n = _setup_shapes(context.scene, context.scene.rost_rv)
-        self.report({'INFO'}, "Фігур: %d" % n)
+        self.report({'INFO'}, "Shapes: %d" % n)
         return {'FINISHED'}
 
 
 class ROSTRV_OT_select_shapes(bpy.types.Operator):
     bl_idname = "rost_rv.select_shapes"
     bl_label = "Select Shapes"
-    bl_description = "Виділити фігури маски"
+    bl_description = "Select the mask shapes"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         objs = [o for o in _shape_objects(context.scene) if o.name in context.view_layer.objects]
         if not objs:
-            self.report({'WARNING'}, "Немає фігур у цьому view layer")
+            self.report({'WARNING'}, "No shapes in this view layer")
             return {'CANCELLED'}
         for x in context.view_layer.objects:
             x.select_set(False)
@@ -1048,15 +1048,15 @@ class ROSTRV_OT_select_shapes(bpy.types.Operator):
 class ROSTRV_OT_wire_add(bpy.types.Operator):
     bl_idname = "rost_rv.wire_add"
     bl_label = "Wire: Add Selected"
-    bl_description = ("Увімкнути wireframe для виділених деталей SHELL: їхня копія в SHELL_wire отримує "
-                      "модифікатор Wireframe (лише рендер) і вмикається в alternative")
+    bl_description = ("Enable wireframe for the selected SHELL parts: their copy in SHELL_wire gets "
+                      "a Wireframe modifier (render only) and is enabled in alternative")
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         st = context.scene.rost_rv
         tg = _wire_targets(context)
         if not tg:
-            self.report({'WARNING'}, "Виділи деталі SHELL (після Build)")
+            self.report({'WARNING'}, "Select SHELL parts (after Build)")
             return {'CANCELLED'}
         polys = 0
         for c in tg:
@@ -1068,14 +1068,14 @@ class ROSTRV_OT_wire_add(bpy.types.Operator):
             md.show_render = True
             c.hide_render = False
             polys += len(c.data.polygons)
-        self.report({'INFO'}, "Wire увімкнено: %d деталей (~%d тис. полігонів до модифікатора)" % (len(tg), polys // 1000))
+        self.report({'INFO'}, "Wire enabled: %d parts (~%d k polygons before the modifier)" % (len(tg), polys // 1000))
         return {'FINISHED'}
 
 
 class ROSTRV_OT_wire_clear(bpy.types.Operator):
     bl_idname = "rost_rv.wire_clear"
     bl_label = "Wire: Remove"
-    bl_description = "Вимкнути wireframe для виділених деталей (або для всіх)"
+    bl_description = "Disable wireframe for the selected parts (or for all)"
     bl_options = {'REGISTER', 'UNDO'}
     all: BoolProperty(default=False)
 
@@ -1161,13 +1161,13 @@ class ROSTRV_PT_panel(bpy.types.Panel):
         col.operator("rost_rv.build", icon="NODETREE")
         if st.empty:
             box = L.box()
-            box.label(text="Лінія", icon="IPO_EASE_IN_OUT")
+            box.label(text="Line", icon="IPO_EASE_IN_OUT")
             for key, label in (("Line Border Size", "Width"), ("Transition Width", "Transition"), ("Border Noise", "Waviness")):
                 if key in st.empty:
                     box.prop(st.empty, '["%s"]' % key, text=label)
             box.operator("rost_rv.select_gradient", icon="EMPTY_AXIS")
             box = L.box()
-            box.label(text="Маска", icon="MOD_MASK")
+            box.label(text="Mask", icon="MOD_MASK")
             box.row().prop(st, "mask_source", expand=True)
             if st.mask_source == 'SHAPES':
                 row = box.row(align=True)
@@ -1182,7 +1182,7 @@ class ROSTRV_PT_panel(bpy.types.Panel):
                     x = r.operator("rost_rv.remove_shape", text="", icon="X")
                     x.name = o.name
                 if not objs:
-                    box.label(text="Додай фігуру кнопками вище", icon="INFO")
+                    box.label(text="Add a shape with the buttons above", icon="INFO")
                 if K_SOFT in st.empty:
                     box.prop(st.empty, '["%s"]' % K_SOFT, text="Softness")
                 r = box.row(align=True)
@@ -1193,10 +1193,10 @@ class ROSTRV_PT_panel(bpy.types.Panel):
             box.label(text="Wireframe", icon="MOD_WIREFRAME")
             wc = bpy.data.collections.get(COLL_WIRE)
             if wc is None:
-                box.label(text="Колекція SHELL_wire з'явиться після Build")
+                box.label(text="The SHELL_wire collection appears after Build")
             else:
                 n_on = sum(1 for c in wc.objects if not c.hide_render)
-                box.label(text="Увімкнено деталей: %d з %d" % (n_on, len(wc.objects)))
+                box.label(text="Parts enabled: %d of %d" % (n_on, len(wc.objects)))
                 box.prop(st, "wire_thickness")
                 row = box.row(align=True)
                 row.operator("rost_rv.wire_add", text="Add to Selected", icon="ADD")
@@ -1217,7 +1217,7 @@ class ROSTRV_PT_panel(bpy.types.Panel):
             row.operator("rost_rv.refresh_mask", icon="FILE_REFRESH")
             row.operator("rost_rv.reset_comp", icon="LOOP_BACK")
             box.operator("rost_rv.remove", icon="TRASH")
-            box.label(text="Вихід: Compositor > RV_FileOut (multilayer EXR)")
+            box.label(text="Output: Compositor > RV_FileOut (multilayer EXR)")
 
 
 CLASSES = (ROSTRV_Settings, ROSTRV_OT_build, ROSTRV_OT_reset_comp, ROSTRV_OT_refresh_mask,

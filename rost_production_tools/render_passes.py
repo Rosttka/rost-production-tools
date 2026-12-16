@@ -1,4 +1,4 @@
-# Rost Render Passes (вбудовано в Rost Production Tools 4.3) - render selected view layers one after another,
+# Rost Render Passes (built into Rost Production Tools 4.3) - render selected view layers one after another,
 # each with its own DoF switch and output path + render quality presets.
 
 import bpy

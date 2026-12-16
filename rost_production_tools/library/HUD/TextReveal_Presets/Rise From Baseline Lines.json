@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "kind": "TEXT",
+  "name": "Rise From Baseline Lines",
+  "blender": "5.2.1 LTS",
+  "inputs": {
+    "Size": {
+      "type": "NodeSocketFloat",
+      "value": 0.05000000074505806
+    },
+    "Align X": {
+      "type": "NodeSocketMenu",
+      "value": "Left"
+    },
+    "Line Spacing": {
+      "type": "NodeSocketFloat",
+      "value": 1.0
+    },
+    "Depth": {
+      "type": "NodeSocketFloat",
+      "value": 0.0
+    },
+    "Back Face": {
+      "type": "NodeSocketBool",
+      "value": true
+    },
+    "Unit Duration": {
+      "type": "NodeSocketFloat",
+      "value": 20.0
+    },
+    "Delay": {
+      "type": "NodeSocketFloat",
+      "value": 8.0
+    },
+    "Use Out": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Out Duration": {
+      "type": "NodeSocketFloat",
+      "value": 20.0
+    },
+    "Out Delay": {
+      "type": "NodeSocketFloat",
+      "value": 4.0
+    },
+    "Out Same Order": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Unit": {
+      "type": "NodeSocketMenu",
+      "value": "Line"
+    },
+    "Order": {
+      "type": "NodeSocketMenu",
+      "value": "Forward"
+    },
+    "Seed": {
+      "type": "NodeSocketInt",
+      "value": 0
+    },
+    "Ease": {
+      "type": "NodeSocketMenu",
+      "value": "Out"
+    },
+    "Ease Power": {
+      "type": "NodeSocketFloat",
+      "value": 3.0
+    },
+    "Fade": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Scale": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Scale From": {
+      "type": "NodeSocketFloat",
+      "value": 0.0
+    },
+    "Grow From": {
+      "type": "NodeSocketMenu",
+      "value": "Bottom"
+    },
+    "Slide": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Slide Offset": {
+      "type": "NodeSocketVector",
+      "value": [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    "Rotate": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Rotation": {
+      "type": "NodeSocketVector",
+      "value": [
+        1.5707963705062866,
+        0.0,
+        0.0
+      ]
+    },
+    "Bounce": {
+      "type": "NodeSocketBool",
+      "value": false
+    },
+    "Bounce Frequency": {
+      "type": "NodeSocketFloat",
+      "value": 1.5
+    },
+    "Bounce Damping": {
+      "type": "NodeSocketFloat",
+      "value": 5.0
+    },
+    "Anchor": {
+      "type": "NodeSocketMenu",
+      "value": "Center"
+    },
+    "Anchor Offset": {
+      "type": "NodeSocketVector",
+      "value": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Anchor Per Unit": {
+      "type": "NodeSocketBool",
+      "value": false
+    }
+  }
+}

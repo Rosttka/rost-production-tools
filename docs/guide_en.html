@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rost Production Tools 4.4 — Guide</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#ffffff;--ink:#1c2128;--mute:#5b6572;--line:#d9dee5;--accent:#0b7fb5;--accent2:#e07b1a;--code:#eef1f5;--shot:#14171c;--warn:#fff4e0;--warnline:#e9b45f;--ok:#e6f5ec;--okline:#5bb381;--bad:#fdeaea;--badline:#e08a8a}
+html[data-theme=dark]{--bg:#0f1216;--panel:#171b21;--ink:#e6e9ee;--mute:#9aa4b0;--line:#2a313a;--accent:#4cb8ea;--accent2:#f09a46;--code:#1f252d;--shot:#0a0c0f;--warn:#2b2210;--warnline:#8a6a2a;--ok:#12261b;--okline:#2f7a52;--bad:#2c1515;--badline:#8a3a3a}
+@media(prefers-color-scheme:dark){html[data-theme=auto]{--bg:#0f1216;--panel:#171b21;--ink:#e6e9ee;--mute:#9aa4b0;--line:#2a313a;--accent:#4cb8ea;--accent2:#f09a46;--code:#1f252d;--shot:#0a0c0f;--warn:#2b2210;--warnline:#8a6a2a;--ok:#12261b;--okline:#2f7a52;--bad:#2c1515;--badline:#8a3a3a}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:0;max-width:1320px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:22px 18px;border-right:1px solid var(--line);font-size:14px}
+nav b{display:block;font-size:15px;margin-bottom:10px}
+nav a{display:block;color:var(--mute);text-decoration:none;padding:3px 0}
+nav a:hover{color:var(--accent)}
+nav a.s2{padding-left:14px;font-size:13px}
+nav .tg{margin-top:14px;padding:6px 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
+main{padding:34px 40px 90px;min-width:0}
+h1{font-size:32px;margin:0 0 6px}
+h2{font-size:25px;margin:56px 0 10px;padding-top:12px;border-top:2px solid var(--accent)}
+h3{font-size:19px;margin:34px 0 8px}
+h4{font-size:15px;margin:20px 0 6px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+p{margin:8px 0}
+.lead{color:var(--mute);font-size:17px;margin-bottom:18px}
+code,kbd{background:var(--code);padding:1px 6px;border-radius:4px;font:13px/1.4 Consolas,Menlo,monospace;overflow-wrap:anywhere}
+.what{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);padding:12px 16px;border-radius:6px;margin:12px 0}
+.what b.t{display:block;color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:14px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:4px 0 10px 44px}
+ol.steps>li:before{content:counter(s);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;text-align:center;line-height:30px;font-size:14px}
+.note,.warn,.unv,.bug{padding:10px 14px;border-radius:6px;margin:12px 0;border:1px solid;font-size:15px}
+.note{background:var(--ok);border-color:var(--okline)}
+.warn{background:var(--warn);border-color:var(--warnline)}
+.bug{background:var(--bad);border-color:var(--badline)}
+.unv{background:var(--code);border-color:var(--line);color:var(--mute)}
+.note:before{content:"Note · ";font-weight:700}
+.warn:before{content:"Warning · ";font-weight:700}
+.bug:before{content:"Bug/limitation · ";font-weight:700}
+.unv:before{content:"Not verified · ";font-weight:700}
+.tbl{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+td:first-child{white-space:nowrap}
+.shot{margin:16px 0;background:var(--shot);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.shot .im{position:relative;line-height:0}
+.shot img{width:100%;height:auto;display:block}
+.shot .cap{padding:9px 14px;color:#c9d1db;font-size:13.5px;line-height:1.5;background:#1b2027}
+.shot .cap b{color:#fff}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:1px 7px;border-radius:10px;margin-right:6px;vertical-align:1px}
+.t-do{background:#5a6572;color:#fff}.t-act{background:var(--accent);color:#fff}.t-res{background:#2f9d62;color:#fff}
+.mk{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--accent2);color:#fff;font:700 13px/26px sans-serif;text-align:center;box-shadow:0 0 0 2px #000a}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.row .shot{margin:0}
+.split{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start;margin:16px 0}
+.split .shot{margin:0}
+@media(max-width:1000px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:22px 16px 70px}.split{grid-template-columns:1fr}}
+@media(max-width:700px){td:first-child{white-space:normal}table{font-size:13.5px}th,td{padding:6px 7px}}
+@media print{nav{display:none}.wrap{display:block}}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin:14px 0 6px}
+.map section{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:8px 12px}
+.map .mh{font-size:12px;font-weight:700;margin:0 0 4px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.map ul{list-style:none;margin:0;padding:0}
+.map li{padding:4px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.4}
+.map li:first-child{border-top:0}
+.map li a.n{font-weight:700;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--accent2)}
+.map li a.n:hover{color:var(--accent)}
+.map li a.m{color:var(--accent);text-decoration:none;white-space:nowrap}
+@media(max-width:700px){.map{grid-template-columns:1fr}}
+@media print{.map{grid-template-columns:1fr 1fr;gap:6px}.map li{font-size:11.5px;padding:2px 0}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav id="toc"><b>Rost Production Tools 4.4</b></nav>
+<main>
+<h1>Rost Production Tools 4.4 — Guide</h1>
+<p class="lang"><a href="guide.html">Українська</a> · <b>English</b></p>
+<p class="lead">A Blender 5.2 addon: STEP pipeline, auto-rig, lighting, HUD graphics, render passes, Reveal Passes, Glass Reveal. Everything below was run on a test scene (an orange device with a handle, a dome and a panel); whatever could not be checked is marked <b>"Not verified"</b>.</p>
+
+<h2 id="map">Tool map</h2>
+<p class="lead">What each tool does, in two sentences. The name and "details →" lead to the full section.</p>
+<div class="map">
+<section><div class="mh">Scene preparation</div><ul>
+<li><a class="n" href="#step">STEP Pipeline</a> — Imports a STEP file, tessellates it, assigns materials (RAL paint) and builds the rig of the doors and gas lifts. For quickly preparing a new model for animation. <a class="m" href="#step">details →</a></li>
+<li><a class="n" href="#rig">CAD Auto-Rig (UE)</a> — Builds an armature from separate meshes: one bone per selected mesh. For any model, also for export to Unreal Engine. <a class="m" href="#rig">details →</a></li>
+<li><a class="n" href="#light">Rost Light Rig</a> — One ready set of lights (Key, Fill, Rim, spots and points) on one armature. It can be animated, saved to presets and moved between scenes. <a class="m" href="#light">details →</a></li>
+</ul></section>
+<section><div class="mh">HUD graphics</div><ul>
+<li><a class="n" href="#style">HUD Style</a> — One object with shared thicknesses, font, paddings and materials. Change it and all connected HUD elements change together. <a class="m" href="#style">details →</a></li>
+<li><a class="n" href="#callout">HUD Callout</a> — A callout: a ring on the part, a leader line and a text label. It can cut a hole under the ring or show the object as an "X-ray". <a class="m" href="#callout">details →</a></li>
+<li><a class="n" href="#measure">HUD Measure</a> — Dimension callouts: angle (Angle), diameter (Diameter) and thickness (Thickness). The value is calculated automatically and shown as a label. <a class="m" href="#measure">details →</a></li>
+<li><a class="n" href="#section">HUD Section</a> — A section plane with hatched fill, an outline and a "ghost" of the cut-away part. Works through the part materials. <a class="m" href="#section">details →</a></li>
+<li><a class="n" href="#volcut">HUD Volume Cut</a> — The same section, but with a volumetric cutter: a sphere, cube, cylinder or your own mesh. Keeps or cuts away the part of the model inside the cutter. <a class="m" href="#volcut">details →</a></li>
+<li><a class="n" href="#fui">HUD FUI</a> — Decorative interface elements: a scale with ticks, corner brackets, a counter and bars. <a class="m" href="#fui">details →</a></li>
+<li><a class="n" href="#timing">HUD Timing</a> — The appear mode of every HUD element: Static, Animated or Keyed. New elements are Static; you turn the animation on once everything is set up. <a class="m" href="#timing">details →</a></li>
+</ul></section>
+<section><div class="mh">Effects and utilities</div><ul>
+<li><a class="n" href="#prox">Proximity Alpha</a> — A part becomes transparent depending on its distance to a chosen object. Works through a GN modifier and a shader group. <a class="m" href="#prox">details →</a></li>
+<li><a class="n" href="#grad">Gradient Mask</a> — An animated gradient mask driven by the position of an Empty. In Line Mode only the line at the gradient border is visible, in Surface Mode the render is normal. <a class="m" href="#grad">details →</a></li>
+<li><a class="n" href="#util">Scene Utilities</a> — Two buttons: clearing material slots and removing a parent while moving the transforms into Delta. The position in the scene does not change. <a class="m" href="#util">details →</a></li>
+</ul></section>
+<section><div class="mh">Render and Reveal</div><ul>
+<li><a class="n" href="#rp">Render Passes</a> — Renders a list of view layers one after another as "passes", each with its own Alpha, Denoise, samples and path. Has quality presets, handy for quick drafts. <a class="m" href="#rp">details →</a></li>
+<li><a class="n" href="#rv">Reveal Passes</a> — One Build splits the shell into the original, alternative, line and object mask passes for compositing in DaVinci / Fusion. Cycles only. <a class="m" href="#rv">details →</a></li>
+<li><a class="n" href="#glass">Glass Reveal</a> — Smoothly turns parts from their real materials into glass, a colour or any material of yours and back, and also makes them invisible. Works right in the render (Workbench and Cycles), several groups with their own timing. <a class="m" href="#glass">details →</a></li>
+<li><a class="n" href="#textreveal">Text Reveal</a> — Makes text appear and disappear by character, word or line, with presets. <a class="m" href="#textreveal">details →</a></li>
+</ul></section>
+</div>
+<p style="font-size:13.5px;color:var(--mute)">Something not working? <a href="#faq" style="color:var(--accent)">Common problems</a> · what could not be verified: <a href="#unv" style="color:var(--accent)">list</a>.</p>
+
+<div class="what"><b class="t">Installation</b>
+The addon is the package <code>rost_production_tools_4.4.0.zip</code> (modules + the <code>library/</code> folder with the HUD, light and Reveal libraries). Blender → Preferences → Add-ons → Install from Disk → pick the zip → enable it. The panels live in the N-panel of the 3D viewport, tab <b>Rost Tools</b>. The <b>"?"</b> button in the Production Tools header opens this guide.<br>
+The addon Preferences contain these paths: <b>HUD Library</b> (by default <code>library/</code> inside the package), <b>Preset Folder</b> (your own Section / Volume Cut / Callout presets; the standard folder is <code>scripts/presets/rost_hud_*</code> in the Blender profile), <b>Pipeline Folder</b> (the STEP Pipeline scripts).<br>
+Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD Style · HUD FUI · Rost Light Rig · STEP Pipeline. All are collapsed by default. The render engine for all tools is <b>Cycles</b>.</div>
+<div class="note"><b>Library Override.</b> If the materials come from a linked library (Library Override), the HUD tools localise them into <code>.local</code> copies; the <b>Sync Local Materials</b> button (Production Tools) updates such copies after the original changes.</div>
+
+<div class="note">The HUD tools take their templates from the <code>HUD_Elements.blend</code> library (the path is in the addon Preferences, field <b>HUD Library</b>; next to it are the <code>Callout_Presets</code> folder, <code>HUD_FUI.blend</code> and other files). Without these files the Add buttons return the error "Library not found".</div>
+<div class="note">All HUD elements are animated: <b>Start Frame</b> is set to the frame on which you pressed Add. On the start frame itself the element is still empty — look at the frames after it, or turn on <b>Preview Full</b> / <b>Preview All</b>.</div>
+
+<h2 id="step">1. STEP Pipeline</h2>
+<div class="what"><b class="t">What it is</b>A panel that wraps the pipeline scripts (<code>G:\My Drive\WORK\Blender\AssetsLibrary\EXM_Pipeline</code>) and the CADder addon: import STEP → tessellation → materials (RAL paint) → rig of doors and gas lifts → report. The panel calculates nothing itself: without that folder and CADder it does not work.</div>
+
+<h3>Step by step</h3>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/step-01-panel-before.png" alt="STEP Pipeline before the run"></div><div class="cap"><span class="tag t-do">BEFORE</span>The panel before the run: the path to the .stp, three checkboxes, Run.</div></div>
+<div>
+<ol class="steps">
+<li>Expand <b>STEP Pipeline</b>. In the <b>Import</b> field point to the <code>.stp</code> file.</li>
+<li>Checkboxes: <b>New scene</b> (the model is imported into a separate scene), <b>Tessellation 0.4 mm / 12°</b>, <b>Rig</b>.</li>
+<li>Press <b>Run</b>. On the cabinet <code>6500CO0604</code> the whole cycle took <b>76.5 s</b>; the <b>Status</b> block shows <code>done</code> and the time.</li>
+<li>Expand <b>Report</b> — it holds the paint, the materials not found, the door angles and the gas lifts.</li>
+</ol>
+</div></div>
+
+<div class="row">
+<div class="shot"><div class="im"><img src="img/step-02-result-closed.jpg" alt="Result: cabinet closed"></div><div class="cap"><span class="tag t-res">RESULT</span>The model is imported, materials applied, doors closed.</div></div>
+<div class="shot"><div class="im"><img src="img/step-04-rig-open.jpg" alt="Rig: doors open"></div><div class="cap"><span class="tag t-res">RIG</span>The same after the rig turned the doors and the lid (the script sets the pose; angles are in the report).</div></div>
+</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/step-03-panel-after.png" alt="Panel after Run"></div><div class="cap"><span class="tag t-res">AFTER</span>Status <code>done</code>, "Rig built", the report expanded.</div></div>
+<div>
+<h4>What the report shows</h4>
+<p>The paint (<code>RAL 7035 textured</code>), the list of parts without a material, and for each door the opening angle and what limits it (<code>max_deg</code> or geometry), the locks, the gas lifts: the stroke in degrees and the geometric angle. For the cabinet 6500CO0604: BD/FD 180°, TD 95°, gas lifts L/R 95° (geom. 137.6°).</p>
+<div class="bug">In the original version of the addon the report crashed with <code>KeyError: 'Lmax_mm'</code> (the pipeline script returns the keys <code>open_deg / stroke_angle</code>, while the panel expected the old ones). This is fixed in the file in the repository; in the installed copy <code>_13.py</code> it is not, so it has to be replaced.</div>
+</div></div>
+
+<h3>Separate steps</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Materials only</td><td>Only the materials on an already imported model (no import and no rig).</td></tr>
+<tr><td>Rig only</td><td>Only builds the rig of the doors/gas lifts.</td></tr>
+<tr><td>Reset rig pose</td><td>Returns the rig to the initial (closed) pose.</td></tr></table>
+
+<h3>Detail (close-ups)</h3>
+<div class="what"><b class="t">What it is</b>Re-tessellates the selected parts more finely — for close-ups where 0.4 mm shows facets.</div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/step-05-retess-before.jpg" alt="Part before re-tessellation"></div><div class="cap"><span class="tag t-do">BEFORE</span>The selected part, 15,325 vertices, facets are readable.</div></div>
+<div class="shot"><div class="im"><img src="img/step-06-retess-after.jpg" alt="Part after re-tessellation"></div><div class="cap"><span class="tag t-res">AFTER</span>Deviation 0.05 mm / 5° → 95,414 vertices, 17 s.</div></div>
+</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/step-07-panel-retess.png" alt="Panel after re-tessellation"></div><div class="cap">The line "Last: 1 part, 0.05 mm / 5°, 15325→…"; the ↺ button on the right rolls it back.</div></div>
+<div><ol class="steps">
+<li>Select the part(s).</li>
+<li>Set <b>Deviation, mm</b> (0.05 for a close-up) and <b>Angle, °</b>.</li>
+<li><b>Re-tessellate selected</b>. The icon on the right restores the previous mesh.</li></ol>
+<div class="warn">The vertex count grows about 6× — re-tessellate only what ends up in the close-up.</div></div></div>
+
+<div class="unv">Run on a single file only (6500CO0604). Other STEP files, the mode without the "New scene" checkbox, and Materials only / Rig only separately were not run.</div>
+
+<h2 id="rig">2. CAD Auto-Rig (UE)</h2>
+<div class="what"><b class="t">What it is</b>A button in Production Tools → the <b>Rigging</b> block. It builds an armature for any model made of separate meshes: a <code>B_&lt;mesh name&gt;</code> bone for every selected mesh, at its pivot. The tool is designed for <b>centimetre scenes exported to Unreal Engine</b> (hence "(UE)" in the name).</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/tools-01-panel.png" alt="Production Tools with the rig settings"></div><div class="cap">Production Tools: the Rigging block with "Settings" expanded.</div></div>
+<div>
+<h4>What gets created</h4>
+<ul>
+<li>The armature <code>Armature</code> (the name is fixed so that Unreal does not add an extra root bone) and the root <code>RigRoot</code>.</li>
+<li>A bone <code>B_&lt;mesh&gt;</code> per mesh; the bone hierarchy = the object hierarchy.</li>
+<li>By default the meshes are attached <b>to the bones as to a parent</b> (Parent Type = Bone), without vertex groups and without an Armature modifier. The <b>Vertex groups (for UE export)</b> mode in the settings brings back the vertex group + Armature modifier needed for an FBX skeletal mesh.</li>
+<li>Fasteners whose names start with the pattern (<b>Fasteners</b>, typically <code>STK-</code>) → a ring bone (with an auto axis).</li>
+<li>Empties → helper bones that do not deform. The <code>NoBone</code> collection or the <code>no_bone</code> property → the part rides with its parent's bone.</li>
+<li>Running it again is safe: the bone names do not change, the animation stays; the pose is reset before re-reading, so the rest pose does not drift.</li>
+<li>Name contract for Unreal: <code>Armature</code> / <code>RigRoot</code> / <code>B_&lt;mesh&gt;</code>. If the file already has another object called <code>Armature</code>, it is renamed automatically (<code>Armature_&lt;scene&gt;</code> / <code>Armature_old</code>), and the new armature is always called <code>Armature</code>.</li></ul></div></div>
+
+<h3>Step by step</h3>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/rig-01-before.jpg" alt="Test part without a rig"></div><div class="cap"><span class="tag t-do">BEFORE</span>The test assembly: a base, a lever, two pin fasteners (<code>STK-…</code>).</div></div>
+<div class="shot"><div class="im"><img src="img/rig-03-result.jpg" alt="After CAD Auto-Rig"></div><div class="cap"><span class="tag t-res">AFTER</span>The armature is created: bones on every part, rings on the fasteners.</div></div>
+<div class="shot"><div class="im"><img src="img/rig-04-posed.jpg" alt="Rig in a pose"></div><div class="cap"><span class="tag t-res">POSE</span>The lever bone is rotated — the part and its children (with the fasteners) move together.</div></div>
+</div>
+<ol class="steps">
+<li>Select all meshes of the model (meshes only; Empties are allowed — they become helper bones).</li>
+<li>Production Tools → <b>CAD Auto-Rig</b>.</li>
+<li>Switch to Pose Mode and rotate the <code>B_…</code> bones.</li></ol>
+
+<h3>Settings</h3>
+<table><tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>Fasteners</td><td>The fastener name pattern (typically <code>STK-</code>); a mesh with such a name → a ring bone.</td></tr>
+<tr><td>Auto ring axis</td><td>The ring axis is determined from the fastener geometry.</td></tr>
+<tr><td>Roundness tolerance</td><td>0.20 — how round a mesh has to be to count as a ring. You can also force it: the property <code>ring</code> = 1 / 0 on the object.</td></tr>
+<tr><td>Head</td><td>Where the bone head is placed (by default the object pivot).</td></tr>
+<tr><td>Length × bounds, Min / Max</td><td>Bone length = bounds × a factor, limited by min/max (in scene units).</td></tr>
+<tr><td>Rot mode</td><td>The rotation mode of the bones (Euler XYZ by default).</td></tr>
+<tr><td>Skin mode</td><td><b>Object</b> (default, parenting to the bone) or <b>Vertex groups</b> (for exporting a skeletal mesh to UE).</td></tr>
+<tr><td>Min/Max in cm</td><td>Off by default. Turn it on if the min/max values are given in centimetres while the scene is in metres: they get converted to scene units.</td></tr></table>
+
+<div class="note">The length of <code>RigRoot</code> is now ≈ 0.25 × the model bounds (it used to be a fixed 10 units, so in a metre scene the bone "stuck out" as tall as a house).</div>
+<div class="unv">Checked on a synthetic assembly of an arm/levers and fasteners, not on a real STEP model. The Object mode and the link with STEP Pipeline (<code>exm_rig.py</code>) have not been run on a real file since the change.</div>
+
+<h2 id="light">3. Rost Light Rig</h2>
+<div class="what"><b class="t">What it is</b>One set of lights on one armature: fixed slots <b>Main</b> (Key, Fill, Rim, Kicker, Top, Strip_L, Strip_R), <b>Additional</b> (6), <b>Spots</b> (4), <b>Points</b> (4). The state of each lamp is written into an action — it can be animated, saved to presets and moved between scenes.</div>
+
+<h3>Add the rig</h3>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/light-01-panel-empty.png" alt="Empty panel"></div><div class="cap"><span class="tag t-do">BEFORE</span>"No light rig in this scene" + Add Light Rig. The centre = the selected mesh, or all visible meshes if nothing is selected.</div></div>
+<div class="shot"><div class="im"><img src="img/light-02-rig-added.jpg" alt="Rig added"></div><div class="cap"><span class="tag t-act">ACTION</span>Add Light Rig: the <code>LGT_Rig</code> armature around the model; the orbit rings and bone handles are visible.</div></div>
+<div class="shot"><div class="im"><img src="img/light-03-render-default.jpg" alt="Render with the default lighting"></div><div class="cap"><span class="tag t-res">RESULT</span>A render with the default state: Key, Fill, Rim, Top are on.</div></div>
+</div>
+<ol class="steps">
+<li>Select the main model (or nothing — then the centre is calculated from all visible meshes).</li>
+<li><b>Add Light Rig</b>.</li></ol>
+
+<h3>Slots and lamp settings</h3>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/light-04-panel-main.png" alt="Main slots"></div><div class="cap">Main 4/7: the eye = the slot is on; the arrow on the right picks the lamp. The active slot is highlighted.</div></div>
+<div>
+<ul>
+<li><b>KEY ALL (frame N)</b> — keyframes all slots on the current frame.</li>
+<li><b>Presets</b> — saved sets.</li>
+<li><b>Main / Additional / Spots / Points</b> — the slot lists. Additional/Spots/Points show the numbers 1…6 / 1…4 / 1…4; a click turns a slot on.</li>
+<li><b>Settings: &lt;slot&gt;</b> — the parameters of the active lamp.</li></ul>
+<div class="note">The Additional/Spots/Points slots are empty at first (0/6, 0/4, 0/4) — turn them on by number.</div>
+</div></div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/light-05-panel-settings.png" alt="Settings: Key"></div><div class="cap">Settings: Key — Exposure, Temperature K, Spread °, shape (Square / Rect / Disk / Ellipse), Size, Tint, Power W.</div></div>
+<div class="shot"><div class="im"><img src="img/light-06-panel-groups.png" alt="Additional, Spots, Points"></div><div class="cap">Additional / Spots / Points expanded — the slots are numbered.</div></div>
+</div>
+
+<table><tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>Enabled / On</td><td>Turns the lamp on (mirrors the slot's eye).</td></tr>
+<tr><td>Exposure</td><td>The lamp exposure; the helper slider under the parameter is an extra offset.</td></tr>
+<tr><td>Temperature K</td><td>Colour temperature in Kelvin (6500 K is neutral); a helper slider next to it.</td></tr>
+<tr><td>Spread °</td><td>The light spread angle.</td></tr>
+<tr><td>Square / Rect / Disk / Ellipse</td><td>The area-light shape; Rect and Ellipse have Size X / Size Y.</td></tr>
+<tr><td>Tint, Power W</td><td>Colour and power.</td></tr>
+<tr><td>Select lamp</td><td>Selects the lamp object so that you can open it in Properties.</td></tr></table>
+
+<h3>Tuning for the scene</h3>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/light-07-render-tuned.jpg" alt="After tuning"></div><div class="cap"><span class="tag t-res">AFTER</span>Kicker turned on (Rect 0.5×1.5, 5000 K, Power 180 W) — a second light accent was added.</div></div>
+<div class="shot"><div class="im"><img src="img/light-08-panel-tuned.png" alt="Panel after tuning"></div><div class="cap">The panel with Kicker active.</div></div>
+</div>
+
+<h3>Presets</h3>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/light-09-panel-presets.png" alt="Presets"></div><div class="cap">Presets: the list, <b>Apply</b>, <b>Save (first frame)</b>, the trash can on the right.</div></div>
+<div>
+<ol class="steps"><li>Set up the lights.</li><li>Presets → <b>Save (first frame)</b> — you type a name; the state of the first frame is captured.</li><li>In another scene or file: Add Light Rig → pick the preset → <b>Apply</b>.</li></ol>
+<p>The presets folder is in the addon Preferences (<b>Light Rig presets folder</b>); an empty field = the Blender user presets.</p></div></div>
+
+<h3>Animating the light</h3>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/light-10-anim-frame01.jpg" alt="Frame 1"></div><div class="cap"><span class="tag t-do">FRAME 1</span>KEY ALL on frame 1.</div></div>
+<div class="shot"><div class="im"><img src="img/light-10-anim-frame60.jpg" alt="Frame 60"></div><div class="cap"><span class="tag t-res">FRAME 60</span>A different state, keyed on frame 60 — the light transitions smoothly.</div></div>
+</div>
+<ol class="steps"><li>Frame 1 → <b>KEY ALL</b>.</li><li>Frame 60 → change the lamps → <b>KEY ALL</b>.</li><li>Scrub the timeline: the lamp state is interpolated between the keys.</li></ol>
+<div class="unv">Not checked separately: creating and setting up the Spots and Points slots, Additional, the animation of transitions in a frame-by-frame render (only frames 1 and 60 were checked), moving a preset between files.</div>
+
+<h2 id="hud">4. HUD graphics</h2>
+<p>All tools are Geometry Nodes modifiers from the library; they are added at the position of the <b>3D cursor</b>. Labels are rendered with the HUD Style font; Cyrillic and special symbols depend on the font (the standard Bfont Regular and Artifakt Element Thin have the "·" dot; check your font if a symbol does not appear).</p>
+
+<div class="shot"><div class="im"><img src="img/hud-01-collapsible.png" alt="HUD Tools: collapsible panels"></div><div class="cap"><span class="tag t-do">BEFORE</span>All HUD panels are gathered into one <b>HUD Tools</b> panel as collapsible subpanels: Callout, Measure, Section, Volume Cut, Style, FUI. Expand only the one you are working with; the state is remembered.</div></div>
+
+<h3 id="style">HUD Style</h3>
+<div class="what"><b class="t">What it is</b>One <code>HUD_Style</code> object with shared parameters: line thickness, font size, paddings, materials. All HUD elements "connected to the style" change together.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/style-01-panel-empty.png" alt="Style, empty"></div><div class="cap"><span class="tag t-do">BEFORE</span>Only Add Style.</div></div>
+<div class="shot"><div class="im"><img src="img/style-02-panel.png" alt="Style panel"></div><div class="cap"><span class="tag t-act">ACTION</span>Add Style → the parameters Line, Thin Line, Accent Line, Ring Line Scale, Font Size, Text Padding, Arrow, Dot, Pattern; Font, Line / Text / Fill Material; <b>Apply Style</b>; <b>Selected: Style / Own</b>.</div></div></div>
+<div class="shot"><div class="im"><img src="img/style-03-changed.jpg" alt="Style changed"></div><div class="cap"><span class="tag t-res">RESULT</span>After changing Line / Font Size the callout is redrawn (a thinner line, smaller text) — without touching the Callout itself.</div></div>
+<ol class="steps"><li>Add <code>HUD_Style</code> once per scene.</li><li>Change the parameters.</li><li><b>Apply Style</b> — connects all HUD elements of the scene (the "Styled modifiers" counter).</li><li>For a single element: <b>Own</b> (its own values instead of the style), <b>Style</b> — back.</li></ol>
+<p><b>Style presets.</b> Above the parameters there is a drop-down list and buttons: apply (the import icon), save (+), delete (trash can), open the folder. A preset holds all style parameters, the <b>font and the materials</b> (by name). Picking an entry in the list applies the style to the scene at once and hands the font and materials to the elements, like <b>Apply Style</b>. If the scene has no HUD Style yet, it is added automatically, so in a new scene it is enough to pick a preset. A font that is not in the file is loaded from the saved path; a missing material is looked up in the addon library; whatever is not found is shown in the message. A deleted preset is moved into the <code>_deleted</code> subfolder. The files live in <code>scripts/presets/rost_hud_style</code> of the Blender profile (or in <code>Style_Presets</code> of your own folder from Preferences); you can move them to another PC by copying that folder.</p>
+<div class="shot"><div class="im"><img src="img/style-05-presets.png" alt="HUD Style: presets"></div><div class="cap"><span class="tag t-act">ACTION</span>The top of the HUD Style panel: the preset list and the buttons apply, save (+), delete, open the folder. Below are the style parameters, the font, the materials, <b>Apply Style</b> and the <b>Selected: Style / Own</b> switch.</div></div>
+<p><b>What exactly the style overrides.</b> In the <b>HUD Callout</b> and <b>HUD Style</b> sections there is a <b>Style</b> block under the active object. The <b>Style / Own</b> buttons at the top turn the style on or off for the whole object, and the <b>Style</b> button in each block (Callout Label, Ring…) does it for that block only. While the style is on, the inputs it controls are shown <b>grey</b>: the value comes from the style (it says from which parameter) and cannot be edited in the element. The ring thickness (Thickness in Ring) is not locked but multiplied by <b>Ring Line Scale</b>. The font and materials are handed over by the Apply Style button, so they are grey too. The list of inputs is read from the group nodes, so it always matches what actually works. <b>Leader Gap</b> no longer depends on the style: it is the distance at which the leader leaves the target ring (0 = the leader touches the ring) and it is always its own. In scenes created earlier the groups have to be updated with the <b>Update HUD from Library</b> button, otherwise Leader Gap is still controlled by the style's Text Gap parameter (it will be grey in the Style block).</p>
+<div class="shot"><div class="im"><img src="img/style-04-block.png" alt="The Style block on an object"></div><div class="cap"><span class="tag t-res">RESULT</span>The <b>Style</b> block in the HUD Callout panel with the style on: the inputs controlled by the style are grey and labelled with their source (for example "Font Size: 8 ← Style"); <b>Leader Gap</b> stays free.</div></div>
+<div class="unv">Not verified: loading a font and a material in a clean scene from another file.</div>
+
+<h3 id="callout">HUD Callout</h3>
+<div class="what"><b class="t">What it is</b>A callout: a ring on the part + a leader line + a text label. It can cut a hole in the object under the ring (Cutout) or make it an "X-ray".</div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/callout-01-before.jpg" alt="Before Add Callout"></div><div class="cap"><span class="tag t-do">BEFORE</span>The handle we want a callout on. The 3D cursor is on the handle.</div></div>
+<div class="shot"><div class="im"><img src="img/callout-02-added.jpg" alt="Add Callout"></div><div class="cap"><span class="tag t-act">ACTION</span>Add Callout: <code>Callout_01</code> (the ring) and <code>Callout_01_Label</code> (the label) with the leader appeared.</div></div>
+<div class="shot"><div class="im"><img src="img/callout-03-styled.jpg" alt="Style applied"></div><div class="cap"><span class="tag t-res">RESULT</span>The HUD_Style is applied — the lines and text are in the style colour.</div></div>
+</div>
+<ol class="steps">
+<li>Put the cursor on the part (Shift+RMB or Snap Cursor to Selected).</li>
+<li>HUD Callout → <b>Add Callout</b>.</li>
+<li>Drag the label (<code>…_Label</code>) to where the text should stand. The text is in the modifier <b>Callout Label → Text</b>.</li>
+<li><b>Align to Camera</b>: turns the ring towards the camera.</li>
+<li><b>Cutout</b> (if needed) → <b>Add to Selected</b> on the parts that have to be cut through.</li></ol>
+
+<div class="row">
+<div class="shot"><div class="im"><img src="img/callout-04-aligned.jpg" alt="Align to Camera"></div><div class="cap"><span class="tag t-act">ACTION</span>Align to Camera — the ring turned its plane towards the camera.</div></div>
+<div class="shot"><div class="im"><img src="img/callout-05-leader.jpg" alt="Leader"></div><div class="cap"><span class="tag t-act">ACTION</span>Leader: type Elbow, dashed, an end dot (the parameters are in the label modifier).</div></div>
+<div class="shot"><div class="im"><img src="img/callout-06-cutout.jpg" alt="Cutout"></div><div class="cap"><span class="tag t-res">RESULT</span>Cutout: a round hole under the ring is cut through the body and the handle, with semi-transparent "glass" (Ghost) inside.</div></div>
+</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/callout-07-panel.png" alt="Callout panel"></div><div class="cap">The HUD Callout panel: the Timing block (Static / Animated / Keyed, Timing and Animation of each modifier, Stagger) under the presets.</div></div>
+<div>
+<table><tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>Align to Camera</td><td>Keeps the ring facing the scene camera.</td></tr>
+<tr><td>Cutout</td><td>Turns on cutting through the materials under the ring.</td></tr>
+<tr><td>Margin mm</td><td>The hole margin around the ring.</td></tr>
+<tr><td>Depth mm</td><td>The cutting depth (in the test it was filled in automatically: 44.98 mm).</td></tr>
+<tr><td>Hole Opacity</td><td>The opacity of the hole "bottom" (0 in the test).</td></tr>
+<tr><td>Ghost</td><td>The visibility of the semi-transparent "glass" in place of the cut part (1.0 in the test).</td></tr>
+<tr><td>Add to Selected</td><td>Connects the selected parts to the hole (changes the materials to copies); ✕ removes; ↻ updates. The line below shows the number of materials cut.</td></tr>
+<tr><td>Presets</td><td>The list, Apply / Save, 📁 opens the folder. <b>Keep Start</b> keeps the Start Frame, <b>Keep Text</b> keeps the label text.</td></tr>
+<tr><td>Update HUD from Library</td><td>Now a separate button at the top of the Rost Tools tab, above all panels. It updates the node groups of all HUD tools (Callout, Cutout, Measure, Section, Volume Cut, FUI, Style) from the library after the templates change. It does not touch Light Rig, STEP Pipeline and Render Passes.</td></tr></table></div></div>
+
+<h4>Ring layers (Properties → Modifiers)</h4>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/callout-08-modifiers.png" alt="Modifiers"></div><div class="cap">The Ring · Band modifier: Type, Radius, Width, Thickness, Arc Length, Start Angle; Motion: Rotation Speed, Pulse.</div></div>
+<div><p>A Callout consists of several GN ring layers (<code>GN_HUD_RingLayer</code>): Band, Line, Ticks… Each is a separate modifier with a type, radius, thickness, arc and motion. The same place holds Start Frame / Duration / Use Out for the appear and disappear animation.</p></div></div>
+
+<h4>Presets</h4>
+<div class="shot"><div class="im"><img src="img/callout-09-preset.jpg" alt="Presets">
+<span class="mk" style="left:32%;top:10.5%">1</span><span class="mk" style="left:44%;top:26%">2</span><span class="mk" style="left:62.5%;top:68%">3</span><span class="mk" style="left:50%;top:85%">4</span></div>
+<div class="cap"><span class="tag t-res">RESULT</span><b>1–2</b> — a new callout <code>Callout_02</code> on the dome after applying the preset <code>Guide_Ticks</code>: its third ring layer was turned from Line into Ticks. <b>3–4</b> — Callout_01 with the handle.</div></div>
+<ol class="steps"><li>Set up the callout, <b>Save</b> → the preset name.</li><li>Select another callout (in the <b>Callout</b> field), pick the preset in the list → <b>Apply</b>.</li></ol>
+<div class="note">Presets are written to <code>…\HUD\Callout_Presets</code> next to the library. In the test I substituted a temporary folder so as not to clutter your library.</div>
+<div class="unv">The 📁 button (open the folder), deleting a preset, Update HUD from Library, ✕ / ↻ next to Add to Selected on several objects — were not run.</div>
+<h3 id="measure">HUD Measure</h3>
+<div class="what"><b class="t">What it is</b>Dimension callouts: the angle between two edges/axes (Angle), the diameter of a hole or an end face (Diameter) and the thickness between two surfaces (Thickness). The value is calculated automatically and shown as a label with the template <code>{v}</code> (angle), <code>Ø {v}{u}</code> (diameter) or <code>{v} mm</code> (thickness).</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/measure-02-panel.png" alt="Measure panel"></div><div class="cap">HUD Measure with Angle active: the angle parameters, the sector fill, Face Camera, Add Handles.</div></div>
+<div>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Add Angle</td><td>Object Mode: puts an angle at the 3D cursor (the cursor Z axis = the angle axis) and creates the handles <code>Angle_01_A</code>, <code>_B</code>, <code>_Label</code>.</td></tr>
+<tr><td>Add Thickness</td><td>Object Mode: at the 3D cursor creates the collection <code>Thickness_01</code>: Root, the tool itself and the handles <code>_A</code>, <code>_B</code>, <code>_Label</code>. The cursor Z axis = the normal of the dimension plane. No face selection at all.</td></tr>
+<tr><td>Diameter from Selection</td><td>Edit Mode: creates a diameter from the selected circle/ring of vertices.</td></tr>
+<tr><td>Angle from Selection, Outer</td><td>Edit Mode: an angle from the selected edges; Outer is the outer one (360° − angle).</td></tr></table>
+<div class="warn">The <b>Angle</b> value in the panel is only the starting one (30°) and the field is inactive while the handles are used. The real angle is taken from the positions of the handles A and B and is shown in the panel as the line "Angle from handles A/B".</div></div></div>
+
+<h4>Angle: the opening angle of a lid</h4>
+<ol class="steps">
+<li>Put the cursor on the hinge axis and rotate it so that its Z matches the rotation axis (for a lid — along the X axis).</li>
+<li>HUD Measure → <b>Add Angle</b>.</li>
+<li>Move the handle <code>_A</code> onto the fixed part (the body), the handle <code>_B</code> onto the moving one (the lid), <code>_Label</code> to where the label should go. Parent the handles to their parts so that the angle lives during animation.</li>
+<li>Turn on <b>Face Camera</b> so the text is not mirrored; raise <b>Ray Length</b> and <b>Arc Radius</b> to fit the scale.</li></ol>
+<div class="shot"><div class="im"><img src="img/measure-01-angle.jpg" alt="Lid angle">
+<span class="mk" style="left:28%;top:28%">1</span><span class="mk" style="left:57%;top:62%">2</span><span class="mk" style="left:50%;top:68%">3</span><span class="mk" style="left:66%;top:25%">4</span></div>
+<div class="cap"><span class="tag t-res">RESULT</span>The lid is open at 55°. <b>1</b> — the label (55.0°), <b>2</b> — the arc with arrows, <b>3</b> — ray A along the body, <b>4</b> — the moving lid (handle B).</div></div>
+
+<h4>Diameter: the end of the handle</h4>
+<ol class="steps">
+<li>Edit Mode on the handle mesh; select the edge ring of the end face (the circular loop of vertices).</li>
+<li><b>Diameter from Selection</b>. The element <code>Diameter_01</code> appears in the centre of the circle on the end face; it returns to Object Mode by itself.</li>
+<li>In the parameters set <b>Face Camera</b> and the font size. The <b>Add Handles</b> button creates the handle <code>Diameter_01_Label</code> and turns on the <b>Leader</b> style: the label with a leader line goes where the handle stands. In the Across / Text Center styles the handle only rotates the diameter line and does not affect the label position.</li></ol>
+<div class="shot"><div class="im"><img src="img/measure-03-diameter.jpg" alt="Handle diameter"><span class="mk" style="left:86%;top:42%">1</span><span class="mk" style="left:61%;top:78%">2</span></div>
+<div class="cap"><span class="tag t-res">RESULT</span><b>1</b> — the label Ø 100.0 mm with a leader line (Style = Leader, after Add Handles), <b>2</b> — the centre and the circle on the handle end. The label stands where the <code>_Label</code> handle is.</div></div>
+<div class="shot"><div class="im"><img src="img/measure-04-diameter-leader.jpg" alt="Leader"></div><div class="cap">The same up close: the label is moved to the <code>_Label</code> handle, the line ends with an arrow on the circle.</div></div>
+<div class="note">The diameter is lifted along the normal above neighbouring protrusions automatically (rays from the circle out to ~3 radii, a 0.5 mm margin), so the label does not hide behind the body. The message after creation shows by how many mm it was lifted.</div>
+<div class="unv">Angle from Selection and Outer (Edit Mode) were not run. Ruler/Dimension from the Asset Browser was not tested either. Add Handles for an already created Angle — it happens automatically on Add Angle.</div>
+
+<h4>Thickness: a wall thickness between two surfaces</h4>
+<p>As in CAD drawings: two arrows pointing at each other, with a gap between them. It works in Object Mode only: you place the spot yourself and you set how the dimension lies in 3D.</p>
+<ol class="steps">
+<li>Put the 3D cursor near the measuring spot. The <b>cursor Z axis</b> is the normal of the plane in which the lines and the text lie (in a top view Z looks at you).</li>
+<li>HUD Measure → <b>Add Thickness</b>. The collection <code>Thickness_01</code> appears: <code>_Root</code> (moves and rotates everything together), the tool <code>Thickness_01</code> itself (its rotation changes the plane without moving the handles), the handles <code>_A</code>, <code>_B</code>, <code>_Label</code> (the shelf with the text) and <code>_Leader</code> (where the leader goes).</li>
+<li>Put the handle <b>A</b> on the first surface and <b>B</b> on the second. For animation parent them to the parts (Parent → Vertex): then the dimension travels with them. The distance between A and B is shown by the panel and by the label itself.</li>
+<li>Tune the look: <b>Arrows</b> Auto / Inside / Outside, <b>Offset</b> (the dimension is moved aside with extension lines). The text stands on the shelf at the <b>Label</b> handle, and the leader from the shelf edge goes to the <b>Leader</b> handle, wherever you want.</li></ol>
+<div class="shot"><div class="im"><img src="img/measure-05-thickness.png" alt="Thickness"></div>
+<div class="cap"><span class="tag t-res">RESULT</span>An 8 mm wall: the dimension is moved under the edge (Offset 10 mm, Flip Side), extension lines from the surfaces to the dimension line, the arrows outside because there is too little room between the surfaces. The label is <code>8.0 mm</code>.</div></div>
+<table><tr><th>Parameter</th><th>What it does</th></tr>
+<tr><td>Arrows</td><td><b>Auto</b>: the arrows are inside if there is room between the surfaces, otherwise outside with tails (<b>Outside Tail</b>). <b>Inside</b> / <b>Outside</b> set the mode manually; the Auto threshold is <b>Auto Inside Min Gap</b>.</td></tr>
+<tr><td>Tip Gap (mm)</td><td>The gap between the arrow tip and the surface.</td></tr>
+<tr><td>Offset (mm), Flip Side, Extension Lines</td><td>The dimension line offset to the side in the plane of the tool; Extension Lines are the lines from the surfaces to it. Flip Side swaps the side of the offset and of the label.</td></tr>
+<tr><td>Center Line</td><td>The line between the arrows.</td></tr>
+<tr><td>Units, Show Unit, Decimals, Prefix</td><td>Metric (mm) or Imperial (inches), the unit in the label, decimal places, the text before the number (for example <code>t = </code>).</td></tr>
+<tr><td>Use Label Point, Use Leader Point, Leader Line</td><td>The text stands where the <code>_Label</code> handle is. The leader goes from the shelf edge to the <code>_Leader</code> handle (without Use Leader Point the leader end is in the middle of the dimension line). Leader Line turns the leader off.</td></tr>
+
+<tr><td>Custom Text, Text</td><td>A switch: off = the number is calculated from the handles (Units, Show Unit, Decimals, Prefix, Metric / Imperial); on = you write your own text in the Text field. The <code>|</code> character gives a new line (type <code>||</code> to get a literal | in the text), Line Spacing is the line spacing.</td></tr>
+<tr><td>Shelf, Shelf Padding (mm)</td><td>The shelf under the text, as in Callout. Padding is how much longer it is than the text on each side (taken from HUD Style if Use Style is on).</td></tr>
+<tr><td>Leader Style, Elbow (mm), Leader Gap (mm)</td><td>Straight is a straight leader; Elbow is a short horizontal from the shelf and then straight. Leader Gap is the gap before the end of the leader.</td></tr>
+<tr><td>Dimension Dashed, Extension Dashed, Leader Dashed</td><td>Dashing separately for the dimension line (with tiles and the centre line), the extension lines and the leader. Dash (mm) and Dash Gap (mm) are the dash length and the gap, shared by all.</td></tr>
+<tr><td>End Dots, Dot Size (mm)</td><td>Dots at the ends of the leader: at the shelf edge and at the Leader handle. The size comes from the style (Use Style).</td></tr>
+<tr><td>Face Camera, Flip Text, Text Rotation, Mirror Text X/Y/Z</td><td>As in Angle and Diameter: the label towards the camera, a 180° turn, an extra rotation, a mirror.</td></tr>
+<tr><td>Use Points, Thickness (mm)</td><td>Turn Use Points off to set the size by a number without handles.</td></tr>
+<tr><td>Preview Full, Start Frame, Duration, Use Out, Out Frame, Slide (mm)</td><td>Appearance: the arrows slide in to the surfaces (Slide is from where), the lines stretch, then the text appears. Out is the same in reverse order.</td></tr></table>
+<div class="shot"><div class="im"><img src="img/measure-06-thickness-custom.png" alt="Thickness: custom text and dashes"></div>
+<div class="cap"><span class="tag t-res">RESULT</span>The same tool with its own two-line text (<code>WALL 8|2 pcs</code>), a straight leader, dashes on all lines and dots at the ends of the leader.</div></div>
+<div class="note">The lines are flat ribbons (not tubes); the line thickness, the arrow length and width, the font and the paddings come from <b>HUD Style</b> if it exists in the scene (Use Style). A new Thickness connects to the style at once. Do not scale the Root and the tool: the size is set by the handles.</div>
+<div class="unv">Thickness was checked on a test scene (an 8 and a 12 mm wall, a rotated cursor, Auto/Inside/Outside, Offset with extension lines, Imperial, appearance and disappearance, Update HUD from Library). The shelf, custom text, dashes, Elbow and dots were checked visually. Face Camera and Mirror Text were checked only for the absence of errors, not visually. It has not yet been run on real EXM scenes (Library Override).</div>
+
+<h3 id="section">HUD Section</h3>
+<div class="what"><b class="t">What it is</b>A section plane: it cuts away part of the model, leaving an inner cross-section with a fill (hatching), an outline and a "ghost" of the cut-away part. Works through the part materials and an extra wireframe.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/section-03-panel.png" alt="Section panel"></div><div class="cap">The HUD Section panel: the presets row (save, delete, folder), Enable, Flip Side, Frame Opacity, four groups, Add to Selected.</div></div>
+<div>
+<ol class="steps">
+<li>Cursor at the section point → <b>Add Section</b>. A frame plane <code>Section</code> appears (the section plane = its local XY).</li>
+<li>Select the parts, then <b>Section</b> (last, active) → <b>Add to Selected</b>. The counter: "Materials: 3 · Wireframes: 4".</li>
+<li>Rotate/move the plane; <b>Flip Side</b> changes which part is kept.</li>
+<li><b>Presets</b>: the drop-down list at the top picks a set of parameters, ⤓ saves the current one, 🗑 deletes, the folder icon opens the standard presets folder. The initial presets are pulled from <code>library/HUD/*_Presets</code>; the <b>Update HUD from Library</b> button (and ⟳ in the row) updates the material groups from the library without losing the settings.</li>
+<li>Remove: ✕ (Remove Section) — from the selected parts, and with no selection from all; ↻ rebuilds the drivers and puts the wireframe last in the stack.</li></ol></div></div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/section-01-default.jpg" alt="Section"><span class="mk" style="left:50%;top:53%">1</span><span class="mk" style="left:69%;top:58%">2</span><span class="mk" style="left:42%;top:17%">3</span></div><div class="cap"><span class="tag t-res">RESULT</span>The plane is rotated 90° around X and moved; <b>1</b> — the section fill (hatching), <b>2</b> — the body behind the plane is kept, <b>3</b> — the dome cross-section.</div></div>
+<div class="shot"><div class="im"><img src="img/section-02-flip.jpg" alt="Flip Side"></div><div class="cap"><span class="tag t-act">ACTION</span>Flip Side: the opposite half is kept; the cut-away part is visible only as a thin outline (Ghost).</div></div>
+</div>
+<table><tr><th>Group</th><th>Parameters</th></tr>
+<tr><td>GHOST</td><td>Rim (outline), Rim Strength, Body (material), Color, Opacity, Roughness, Transmission, IOR, Keep Part Material; the Panel / Material switch — your own material.</td></tr>
+<tr><td>GHOST WIRE</td><td>Opacity, Thickness (mm), Edge Angle; Color / Strength or your own material.</td></tr>
+<tr><td>CUT EDGE</td><td>Width (mm), Blur (mm); Color / Strength.</td></tr>
+<tr><td>CUT FILL</td><td>Real cap (mesh) — a real cap made of geometry (Fill Curve, cap version 3) and Close gaps; Mix Part Material, Strength, Color A/B, Stripes, Stripe Width, Stripe Angle.</td></tr></table>
+<div class="note">All four groups in the panel are collapsed sections; open them with a click. The default reads well; touch it when you need a different colour or stripe thickness.</div>
+<div class="unv">The GHOST / GHOST WIRE / CUT EDGE / CUT FILL parameters are described from the panel code; I did not change them in the work. Real cap and Close gaps were not run. The section was checked on solid (closed) meshes — with open meshes the result was not checked.</div>
+
+<h3 id="volcut">HUD Volume Cut</h3>
+<div class="what"><b class="t">What it is</b>The same section, but with a volumetric cutter: a sphere, cube, cylinder or your own closed mesh. Keeps or cuts away the part of the model inside the cutter.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/volcut-03-panel.png" alt="Volume Cut panel"></div><div class="cap">The presets row, Sphere / Box / Cylinder / Custom, Radius, Enable, Cut Outside, the same groups.</div></div>
+<div>
+<ol class="steps">
+<li>The cursor in the centre of the cutter. The shape button: <b>Sphere</b>, <b>Box</b>, <b>Cylinder</b> or the Custom icon (first make a closed cutter mesh active).</li>
+<li>The cutter presets work as in Section (the list, ⤓, 🗑, the folder; the standard folder is <code>rost_hud_volcut</code>).</li>
+<li>The radius / sizes are in the parameters; the cutter can be moved like a regular object.</li>
+<li>The cutter active + the parts selected → <b>Add to Selected</b>.</li>
+<li><b>Cut Outside (keep inside)</b> — switches between cutting inside and keeping only what is in the cutter.</li></ol></div></div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/volcut-01-sphere.jpg" alt="The sphere cuts"><span class="mk" style="left:53%;top:58%">1</span></div><div class="cap"><span class="tag t-res">RESULT</span>A sphere R=130 mm near the lower corner: <b>1</b> — the hatched section "ball" in place of the cut part.</div></div>
+<div class="shot"><div class="im"><img src="img/volcut-02-outside.jpg" alt="Cut Outside"></div><div class="cap"><span class="tag t-act">ACTION</span>Cut Outside: only the fragment inside the sphere is left, the rest is hidden.</div></div>
+</div>
+<div class="note">The fill hatching at a fine step produces moiré when moving/zooming. Increase <b>Stripe Width</b> in CUT FILL.</div>
+<div class="unv">Box, Cylinder and Custom were not run; neither were Real cap / Close gaps.</div>
+
+<h3 id="fui">HUD FUI</h3>
+<div class="what"><b class="t">What it is</b>Decorative interface elements: a scale with ticks, corner brackets, a counter, bars/sliders.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/fui-02-panel.png" alt="FUI panel"></div><div class="cap">HUD FUI: Preview All, four types, Face Camera and the Timing block with Stagger.</div></div>
+<div>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Tick Scale</td><td>A scale with ticks, numbers and a pointer (an arc/line).</td></tr>
+<tr><td>Brackets</td><td>Corner brackets or a frame. A selected mesh → the brackets wrap it (Fit To).</td></tr>
+<tr><td>Counter</td><td>A number counter with Prefix / Suffix, a mode, the number of digits.</td></tr>
+<tr><td>Bars / Sliders</td><td>Bar, Segments, Equalizer, Slider.</td></tr>
+<tr><td>Preview All: On / Off</td><td>Show all HUD elements in full (Preview Full) or bring the animation back.</td></tr>
+<tr><td>Timing: Static / Animated / Keyed</td><td>The appear mode for all HUD elements of the scene, see the "HUD Timing" section below.</td></tr>
+<tr><td>Face Camera / ✕</td><td>A Copy Rotation constraint to the scene camera on the selected ones; ✕ removes it.</td></tr></table></div></div>
+<div class="shot"><div class="im"><img src="img/fui-01-all.jpg" alt="All FUI">
+<span class="mk" style="left:38%;top:78%">1</span><span class="mk" style="left:24%;top:20%">2</span><span class="mk" style="left:72%;top:26%">3</span><span class="mk" style="left:78%;top:44%">4</span></div>
+<div class="cap"><span class="tag t-res">RESULT</span>All four elements, Preview All On + Face Camera. <b>1</b> — Tick Scale (0–100), <b>2</b> — Brackets, <b>3</b> — Counter (100%), <b>4</b> — Bars (segments).</div></div>
+<div class="note">Brackets are placed at the bounds centre of the selected object (not at its pivot). The bracket size comes from the object + <b>Fit Margin</b>.</div>
+<div class="note">The default size of Tick Scale / Counter / Bars is small (tens of mm). In a metre scene (Unit Scale ≥ 0.5) they are created with a starting scale of ×2.2 / ×5 / ×3; after that adjust the object scale or the parameters in the modifier.</div>
+<div class="unv">Not verified: the Brackets "frame" style, Show Fill / Center Marks, the Counter modes (From/To/Value), the Bars types (Equalizer, Slider).</div>
+<h3 id="timing">HUD Timing: Static / Animated / Keyed</h3>
+<div class="what"><b class="t">What it is</b>Every HUD element (Diameter, Angle, Callout, Tick Scale, Brackets, Counter, Bars) has a <b>Timing</b> mode and an <b>Animation</b> slider. New elements appear <b>Static</b>: fully visible while you set them up. When everything is ready, you turn on the animated mode.</div>
+<table><tr><th>Mode</th><th>What it does</th></tr>
+<tr><td>Static</td><td>The element is fully shown (frame = Start Frame + Duration). For setting up and for still frames.</td></tr>
+<tr><td>Animated</td><td>As before: the appearance by <b>Start Frame</b> and <b>Duration</b>, the disappearance by <b>Use Out</b> / <b>Out Frame</b> / <b>Out Duration</b>.</td></tr>
+<tr><td>Keyed</td><td>The frame comes from the <b>Animation</b> slider (0–2): <b>0 → 1</b> is the appearance, <b>1 → 2</b> is the disappearance (Use Out is required). You keyframe Animation, like Anim Progress in GN_Curve_Seq_Anim.</td></tr></table>
+<ol class="steps">
+<li>In the HUD Callout / Measure / FUI panel find the <b>Timing</b> block: the <b>Static / Animated / Keyed</b> buttons switch all HUD elements of the scene.</li>
+<li>For a single element: the same block shows <b>Timing</b> and <b>Animation</b> of its modifiers (Callout has several: Ring, Label).</li>
+<li><b>Order of appearance and disappearance</b>: select several elements → <b>Stagger</b>. Start Frame and Out Frame are shifted by name order; Step In / Step Out is the step in frames, Reverse Appear / Reverse Disappear is the reverse order.</li></ol>
+<div class="note">The mode is added automatically to the library groups when an element is created (the library files are not changed). Old elements in scenes get Timing = Animated, so the behaviour does not change. Only the scene frame is replaced; the rotation and pulsation (in seconds) run in real time.</div>
+<div class="warn">A Callout in Keyed reaches the full appearance a little before A = 1: the label has no Duration of its own, Leader Duration + 60 frames is used.</div>
+<div class="shot"><div class="im"><img src="img/timing-02-keyed-props.png" alt="Keyed Animation in Properties"></div><div class="cap">Properties → Modifiers: <b>Timing = Keyed</b>, the <b>Animation</b> field is yellow (it has keys). Keys: 0 on frame 1, 1 on frame 30 (fully appeared), 1 on frame 60, 2 on frame 90 (gone).</div></div>
+<div class="shot"><div class="im"><img src="img/timing-03-keyed-strip_en.jpg" alt="Keyed, frames"></div><div class="cap"><span class="tag t-res">RESULT</span>Keyed: Counter, Bars and Diameter are driven by one Animation. Frame 1 — empty, 16 — half-way in, 30 — fully, 75 — disappearing, 90 — gone.</div></div>
+<div class="shot"><div class="im"><img src="img/timing-04-stagger-strip_en.jpg" alt="Stagger"></div><div class="cap"><span class="tag t-res">RESULT</span>Stagger, a step of 8 frames: Start 1 / 9 / 17 / 25, Out 60 / 68 / 76 / 84. The elements appear one by one; frame 80 shows the order of disappearance.</div></div>
+<div class="unv">Checked by the vertex count on Diameter, Angle, Counter and Callout in Static / Animated / Keyed. HUD Section, Volume Cut and the rulers have no mode. Keyed and Stagger were checked on a render (the frames above).</div>
+
+<h2 id="tools">5. Production Tools</h2>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/tools-01-panel.png" alt="Production Tools"></div><div class="cap">The panel: Proximity Alpha, Gradient Mask, Rigging (see section 2), Scene Utilities. The "?" icon in the header is this guide.</div></div>
+<div class="what"><b class="t">What it is</b>Small scene utilities: transparency by the distance to an object, an animated gradient mask and two scene preparation utilities.</div></div>
+<div class="warn">These tools change the materials, lights, compositor and the Output of the scene. Preferably use them in a <b>separate .blend or a separate scene</b> (a copy), not in the final working file.</div>
+
+<h3 id="prox">Proximity Alpha</h3>
+<div class="what"><b class="t">What it is</b>A part becomes transparent near a chosen object (or, the other way round, with distance): a GN modifier writes the distance into the attribute <code>mask_dist</code>, and the shader group <code>M_Proximity_Alpha</code> turns it into the material Alpha.</div>
+<ol class="steps">
+<li>Select the mesh(es) → <b>Apply Proximity Alpha Setup</b>. The modifier <code>GN_Proximity_Mask</code> and a group in the materials are added (its output is connected to the Principled Alpha).</li>
+<li>The controller <code>Proximity_Controller</code> (an icosphere mesh, because Geometry Proximity does not see an Empty) is created automatically; move it or point to your own object in the modifier's <b>Object</b> field.</li>
+<li>The transparency zone is set in the modifier with the <b>Falloff Start</b> and <b>Falloff End</b> fields in scene units (the starting values are a fraction of the selection bounds); there is no need to touch the Color Ramp in the <code>M_Proximity_Alpha</code> group.</li></ol>
+<div class="shot"><div class="im"><img src="img/prox-01.jpg" alt="Proximity Alpha"><span class="mk" style="left:60%;top:82%">1</span></div><div class="cap"><span class="tag t-res">RESULT</span>The body dissolves around the handle (<b>1</b>) — noise adds graininess to the edge. The ramp is set to 0.04 → 0.30 (scene units).</div></div>
+<div class="note">Earlier the Color Ramp borders were hard-coded (0.51 and 0.895), and in a metre scene the body could disappear completely. Now Falloff Start/End remap the distance onto these thresholds.</div>
+<div class="note">The <b>🗑 Remove</b> button removes the setup from the selected objects. The material has Blend = Dithered — the grain is visible at low samples.</div>
+
+<h3 id="grad">Gradient Mask</h3>
+<div class="what"><b class="t">What it is</b>An animated gradient mask driven by the position of an Empty. In <b>Line Mode</b> the render turns into a "line" look: only the strip of the model at the gradient border is visible (alpha through the compositor), the lights are off, the world background is 0. <b>Surface Mode</b> is the regular render.</div>
+<ol class="steps">
+<li><b>Create New Tool</b> — a copy of the group <code>LineSurface switcher</code> and the Empty <code>Gradient_Direction</code> (an independent effect; press the button again for a second effect).</li>
+<li>Select the meshes → <b>Load &amp; Apply Gradient Mask</b>. The materials are copied (<code>.001</code>) and get a mask node; the parameters appear on the Empty as custom properties (<b>Line Border Size</b>, <b>Border Noise</b>) and are duplicated in the panel.</li>
+<li>Load &amp; Apply connects Render Layers to the compositor output by itself (the render will not be black). <b>Surface Mode</b> / <b>Line Mode</b> switch the look; Line Mode asks for confirmation before running.</li>
+<li><b>Transition Width</b> — the width of the soft transition of the mask (Reveal Passes drives the same one as "Transition"). Move <code>Gradient_Direction</code> (position / rotation / scale) — the strip passes along it. Animate the Empty with keys.</li>
+<li><b>🗑 Remove Mask</b> — removes the mask from the selected objects (brings back Surface Mode).</li></ol>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/grad-01-surface.jpg" alt="Surface Mode"></div><div class="cap"><span class="tag t-do">Surface</span>A regular render, the mask is connected.</div></div>
+<div class="shot"><div class="im"><img src="img/grad-02-line-a.jpg" alt="Line, Z=0.08"></div><div class="cap"><span class="tag t-act">Line · Z 0.08</span>The Empty is low — only the lower strip.</div></div>
+<div class="shot"><div class="im"><img src="img/grad-02-line-b.jpg" alt="Line, Z=0.25"></div><div class="cap"><span class="tag t-act">Line · Z 0.25</span>The strip rose together with the Empty (the width is Line Border Size 0.04).</div></div>
+<div class="shot"><div class="im"><img src="img/grad-02-line-c.jpg" alt="Line, Z=0.45"></div><div class="cap"><span class="tag t-res">Line · Z 0.45</span>The Empty is on the top face — the strip has almost vanished.</div></div>
+</div>
+<div class="warn">In Line Mode the render is a transparent RGBA without light; in the images above it is placed on a dark background for clarity. Before entering Line Mode the links of the compositor outputs and the visibility of the lights are saved, and Surface Mode puts them back.</div>
+<div class="unv">Not captured: the rotation and scale of the Empty (position only), Border Noise, animation through keys.</div>
+
+<h3 id="util">Scene Utilities</h3>
+<table><tr><th>Button</th><th>What it does</th><th>Checked</th></tr>
+<tr><td>Clear Material Slots</td><td>Removes all material slots on the selected meshes.</td><td>A cube with 2 slots → 0 slots.</td></tr>
+<tr><td>Clear Parent &amp; Delta Transform</td><td>Removes the parent while keeping the current world position (Keep Transform), then moves all transforms into Delta Transform (the local Location/Rotation/Scale become 0/0/1).</td><td>A child cube: the parent removed, the world position (0.5, 0.5, 0.15) kept, Location = 0, Delta Location = (0.5, 0.5, 0.15).</td></tr></table>
+<div class="note">Delta transforms are visible only in Properties → Object → Transform → Delta. For animation / constraints they behave like regular ones — but a new <b>Location</b> is now added to the delta.</div>
+
+<h2 id="rp">6. Render Passes</h2>
+<div class="what"><b class="t">What it is</b>The built-in panel of Rost Production Tools 4.3 (formerly the separate addon <code>rost_render_passes</code>; the pass settings in existing .blend files are kept). If the old separate addon is also enabled, the built-in one is not registered — disable the old one. It renders a list of view layers one after another as "passes", each with its own DoF, Alpha, Denoise, engine, samples and path; plus quality presets.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/rp-01-panel.png" alt="Render Passes"></div><div class="cap">Render Passes: Quality, the list of passes (two: <code>main_scene</code> — DoF on, <code>callout</code> — DoF off, Alpha, Cycles 64), Add Pass / To All Scenes, RENDER ANIMATION, Render Frame.</div></div>
+<div>
+<ol class="steps">
+<li>Create view layers (for example <code>main_scene</code>, <code>callout</code>).</li>
+<li><b>Add Pass</b>, pick a view layer in the field. Reorder with the arrows, ✕ deletes, the checkbox turns a pass on/off.</li>
+<li>For each pass: <b>DoF on/off</b> (off — the camera DoF is turned off for the time of the pass), <b>Alpha</b> (a transparent background + RGBA), <b>Denoise</b>, the engine (As scene / Cycles / EEVEE), <b>Samples</b> (0 = from the scene), a path with tokens: <code>{blend}</code> is the .blend file name, <code>{scene}</code> is the scene name, <code>{layer}</code> is the view layer of the pass. The default is <code>//renders/{blend}/{scene}/{layer}/{scene}_</code>.</li>
+<li><b>RENDER ANIMATION</b> or <b>Render Frame N</b>.</li>
+<li>During the render the button becomes "Stop Queue and Restore" — it restores the view layers, DoF, path, engine, samples, denoise.</li></ol></div></div>
+<h4>Quality presets</h4>
+<table><tr><th>Preset</th><th>Engine</th><th>%</th><th>Samples</th></tr>
+<tr><td>Workbench</td><td>Workbench</td><td>100</td><td>—</td></tr>
+<tr><td>Light</td><td>Cycles</td><td>50</td><td>64</td></tr>
+<tr><td>Medium</td><td>Cycles</td><td>100</td><td>64</td></tr>
+<tr><td>Production</td><td>Cycles</td><td>200</td><td>512</td></tr></table>
+<p>The <b>All scenes</b> checkbox applies the preset to all scenes of the file. The base resolution does not change (only the %); the current size is shown under the buttons.</p>
+<div class="note">The path is red because the string with tokens (<code>//renders/{blend}/{scene}/{layer}/{scene}_</code>) literally does not exist on disk — this is not an error.</div>
+<div class="note"><b>Compositor.</b> A render from this panel is a draft: for the time of the render the addon turns off <i>Post Processing → Compositing</i>, so File Output and the other compositor nodes do not work and overwrite nothing. After the render (or Stop) the value is restored. A serious render with the compositor is the regular F12 / Ctrl+F12.</div>
+<div class="note">A pass with Alpha turns on a transparent background only for the time of the pass; after the render film transparent is restored.</div>
+<div class="note"><b>To All Scenes</b> copies the pass list of the current scene into all the others and <b>replaces</b> their lists.</div>
+<div class="warn">Render Animation by default (EXEC) runs the whole animation: in the test the <code>main_scene</code> pass rendered frames at about 2 frames/s until I pressed "Stop Queue and Restore". After the stop the view layers, DoF and engine were restored, and the status said "Stopped".</div>
+<div class="unv">Not verified: Render Frame N (the file overwrites the animation frame with the same number), a full cycle of two passes to the end, cancelling with Esc in the middle of an animation, overlapping callouts (holdout) — set up manually in the view layers.</div>
+
+<h2 id="rv">6a. Reveal Passes</h2>
+<div class="what"><b class="t">What it is</b>The Reveal Passes panel (4.4) builds the "shell dissolves into glass" effect for compositing <b>in one click</b>: it makes copies from the <b>SHELL</b> collection, creates the view layers <code>alternative</code> and <code>line</code>, a gradient mask chain (<code>LineSurface switcher</code> → <code>Appears FX</code> → <code>GradiendMask</code>) and editable compositor nodes <code>RV_*</code>; the output is a multilayer EXR with the passes <code>original</code>, <code>alternative</code>, <code>line</code>, <code>object_mask</code>. Cycles only; the render needs a camera in the scene.</div>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/rv-01-panel-plane.png" alt="Reveal Passes, Plane mask"></div><div class="cap">Reveal Passes: SHELL / KEEP / Glass, Build / Update, the "Line" block, "Mask" (Plane), Wireframe, Advanced.</div></div>
+<div>
+<ol class="steps">
+<li>Prepare the collections: <b>SHELL</b> (the meshes that become glass) and <b>KEEP</b> (the meshes that stay as they are). In the <b>Glass</b> field is the alternative material (empty = the glass <code>RV_Alt_Glass</code>).</li>
+<li><b>Build / Update</b>: creates the copies of SHELL in <code>SHELL_alternative</code>, the view layers, the Empty <code>Gradient_Direction</code>, the materials with the mask and the compositor nodes. After that the panel stays for fine tuning.</li>
+<li>The <b>Line</b> block: <b>Width</b> is the border line thickness, <b>Transition</b> is the softness of the transition, <b>Waviness</b> is the waviness of the front. <b>Select Gradient</b> selects the Empty that moves the front (position, rotation, scale, keys).</li>
+<li>Rendering a frame (F12) or an animation (Ctrl+F12) writes an EXR into the <b>Output</b> folder (the name <code>reveal_</code>).</li></ol></div></div>
+<h4>Mask: Plane and Shapes</h4>
+<div class="split">
+<div class="shot"><div class="im"><img src="img/rv-02-panel-shapes.png" alt="Reveal Passes, Shapes mask"></div><div class="cap">The <b>Shapes</b> mode: shape buttons (sphere, cube, cylinder, capsule), the shape list, Softness, Invert / Update / Select, Wireframe, Advanced.</div></div>
+<div>
+<ul>
+<li><b>Plane</b> — the effect front passes as a plane set by an Empty.</li>
+<li><b>Shapes</b> — the front is set by shapes (up to 8): a shape button adds an <code>RV_…</code> object that you move and scale like a regular one; the effect zone is the union of the distances to the shapes. The sphere / capsule radius is 1 and the cylinder half-length is 1 at scale 1.</li>
+<li><b>Softness</b> — the softness of the zone edge; <b>Invert</b> — inverts the zone; <b>Update</b> — re-reads the shapes; <b>Select</b> — selects the shapes; ✕ next to a shape removes it from the mask.</li></ul></div></div>
+<h4>Wireframe</h4>
+<p>The <b>Add to Selected</b> button creates the collection <code>SHELL_wire</code> with <code>.wire</code> copies of the selected meshes (hidden by default, with a Wireframe modifier); <b>Thickness</b> is the thickness; <b>Remove</b> / <b>Remove All</b> remove the copies. The collection can be freely extended with your own shapes and materials. Wireframe is heavy: on a cabinet with ~457 parts Cycles took ~38 GB of RAM out of 68 in the test.</p>
+<h4>Passes in the EXR</h4>
+<table><tr><th>Pass</th><th>What it is</th></tr>
+<tr><td><code>original</code></td><td>The original materials with the mask effect</td></tr>
+<tr><td><code>alternative</code></td><td>Copies of SHELL with the alternative material</td></tr>
+<tr><td><code>line</code></td><td>A white border line with alpha (<code>line</code>: only SHELL + KEEP as holdout, Environment off, no light)</td></tr>
+<tr><td><code>object_mask</code></td><td>A Cryptomatte mask of the SHELL materials from the original layer</td></tr></table>
+<h4>Advanced</h4>
+<p><b>Original</b> — the view layer with the effect; <b>Output</b> — the EXR folder; <b>Refresh object_mask</b> — re-reads the SHELL materials; <b>Reset Compositor Nodes</b> — deletes the <code>RV_*</code> nodes and creates them again; <b>Remove Reveal Setup</b> — removes everything that was created.</p>
+<div class="note">The <code>RV_*</code> nodes (the "Reveal Passes" frame) can be edited: Build / Update does not overwrite them, it only updates the layers and the material list. The lights are separate for each view layer — Exclude the collections with lights where they are not needed.</div>
+<div class="unv">Not verified: the Wireframe pass to the end of the render, the animation of a frame series, SHELL with its own modifiers, nested SHELL collections.</div>
+
+<h2 id="glass">6b. Glass Reveal</h2>
+<div class="what"><b class="t">What it is</b>A smooth transition between two looks of the same parts: <b>real materials</b> and an <b>alternative</b> (thin glass, real glass, a solid colour or any material of yours), plus full transparency. You set the scenarios with keys: "glass appears, then becomes real", "real look → glass → vanishes", "just a transition to glass and back". The tool is <b>non-destructive</b>: the original objects, meshes and materials are not changed, so it is safe in finished scenes and with library override. It works in Workbench (drafts) and in Cycles / Eevee (render).</div>
+<h3>Two channels</h3>
+<div class="tbl"><table><tr><th>Channel</th><th>0</th><th>1</th></tr>
+<tr><td>Visible</td><td>the object is invisible</td><td>the object is visible</td></tr>
+<tr><td>Natural</td><td>the alternative look (glass, colour, your material)</td><td>the real materials</td></tr></table></div>
+<p>Each channel is keyed separately: <b>Start</b> (frame), <b>Len</b> (duration), <b>From</b> and <b>To</b> (the values from and to). The checkbox next to a channel can be turned off: then it is not animated and stays a constant from the <b>From</b> value. The <b>Scenario</b> menu fills in both channels with a ready scenario from the current frame (Appear as glass → real; Real → glass → vanish; Real → alternative; Alternative → real; Fade in; Fade out), after which the fields can be adjusted.</p>
+<h3>Step by step</h3>
+<ol class="steps">
+<li>In the <b>New group</b> block set the <b>Source</b>: a collection (or select objects and leave the field empty). Keep the parts that must stay outside the effect in another collection.</li>
+<li>Pick the <b>Alternative</b> for the new group: <b>Thin glass</b> (fast thin glass with a highlight), <b>Glass</b> (real refraction, heavy for many nested parts), <b>Solid color</b> or <b>Custom material</b> (pick your own material, its nodes are copied into the copies).</li>
+<li>Set <b>Opacity</b> (the opacity of the alternative in Cycles / Eevee, 1 = the full effect), <b>Viewport Alpha</b> (the transparency in Workbench, usually 0.15), the colour and the channel timing or a scenario.</li>
+<li><b>Build</b>. This creates a collection <code>GR_…</code> with the mesh copies, a controller <code>GR_…_Ctrl</code> and the materials <code>…_GR</code>. The group appears in the list.</li>
+<li>After that control the group in the top <b>Active group</b> block: the <b>Visible</b> and <b>Natural</b> sliders, the <b>This group</b> list (the alternative can be switched live: Thin glass, Glass, Solid color, Custom), <b>Opacity</b>, the colour. The <b>New group</b> block changes only the next Build and does not touch existing groups.</li>
+<li>To change the timing: the channel fields, then <b>Apply Timing</b> (or the keys <code>visible</code> and <code>natural</code> on the controller in the Graph Editor). Apply Timing overwrites manual curve edits.</li>
+<li><b>Remove</b> deletes the active group (the copies, its materials, the controller) and returns the originals as they were.</li></ol>
+<h3>Several groups</h3>
+<p>A scene can have several groups, each with its own controller, copy collection and timing: for example, the door with its own scenario, the body with its own. One object cannot belong to two groups at once. Groups created by the old version (the channels <code>reveal</code> and <code>solid</code>) are shown by the panel separately with a <b>Remove old build</b> button.</p>
+<h4>How it works</h4>
+<ul>
+<li>For every mesh a copy <code>&lt;name&gt;_GR</code> is created: the geometry is shared with the original, the position follows the original (Copy Transforms), so the rig animation, parenting and bones work as on the original. Modifiers (except Geometry Nodes) are copied.</li>
+<li>The copies have their own material copies <code>…_GR</code>. In Cycles / Eevee the material output is: <code>Mix(Visible; Transparent, Mix(Natural; Alternative, Original))</code>, both factors are driven by drivers from the controller. In Workbench the same channels mix the colour and alpha through drivers on Viewport Display.</li>
+<li>The alternative casts no shadow (shadow rays pass through), so the glass phase does not darken the scene.</li>
+<li>With <b>Hide originals</b> the originals are hidden in the render and the viewport (not by excluding the collection, so as not to stop the rigs and empties in it). The initial state is saved and restored by the Remove button.</li>
+<li>In Cycles the addon raises <b>Transparent Max Bounces</b> to 64 (many transparent layers) and, when the last group is deleted, returns the previous value.</li></ul>
+<h4>Example (Workbench, the scenario "Appear as glass → real")</h4>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/glass-03-f060.jpg" alt="Frame 60"></div><div class="cap"><span class="tag t-do">FRAME 60</span>Only the core is visible.</div></div>
+<div class="shot"><div class="im"><img src="img/glass-04-f150.jpg" alt="Frame 150"></div><div class="cap"><span class="tag t-act">FRAME 150</span>The cabinet appeared as glass.</div></div>
+<div class="shot"><div class="im"><img src="img/glass-05-f235.jpg" alt="Frame 235"></div><div class="cap"><span class="tag t-act">FRAME 235</span>The materials come back.</div></div>
+<div class="shot"><div class="im"><img src="img/glass-06-f250.jpg" alt="Frame 250"></div><div class="cap"><span class="tag t-res">FRAME 250</span>The real materials.</div></div>
+</div>
+<div class="note">The screenshots of this example were taken on a previous version of the panel (with the Appear / Solid fields). The principle is the same (glass, then the real look); the fields are now called Visible / Natural.</div>
+<div class="bug">In Workbench semi-transparent objects blend without depth handling (OIT): between alpha 0.15 and 0.98 the picture hardly changes, and at alpha 1.0 the shell "jumps" to opaque. A smooth transition from glass to the real material is given only by Cycles / Eevee. Keep Workbench for drafts.</div>
+<div class="note">Real glass (<b>Glass</b>) for hundreds of nested parts is slow and noisy; for such scenes <b>Thin glass</b> is better. A Cycles render in a live scene while Rendered is on in the viewport can exhaust the video memory: switch the viewport to Solid before F12.</div>
+<div class="unv">Not verified: Custom material on a real scene, Glass on a full render, several groups at once, Eevee, scenes with Geometry Nodes on the meshes (their modifiers are not copied, the panel will show a message). Objects without material slots and non-meshes are skipped with a message.</div>
+
+<h2 id="textreveal">6c. Text Reveal</h2>
+<div class="what"><b class="t">What it is</b>A Geometry Nodes asset for making text appear and disappear by character, word, line or all at once. The addon adds it to the scene and saves its settings as <b>presets</b> that work in any project.</div>
+<div class="note">The <b>Text Reveal</b> node group ships with the addon (<code>library/TextReveal.blend</code>), no setup is needed. If one of your asset libraries (Preferences → File Paths) has its own <b>Text Reveal</b> group, that one is used first.</div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/tr-01-panel.png" alt="Text Reveal Presets panel"></div><div class="cap"><span class="tag t-do">PANEL</span>Add Text Reveal, the preset list and the Apply, Save, Delete, Folder buttons.</div></div>
+</div>
+<h3>Step by step</h3>
+<ol class="steps">
+<li>Open the <b>Text Reveal Presets</b> panel and press <b>Add Text Reveal</b>. A new object appears at the 3D cursor.</li>
+<li>In the modifier, type the <b>Text</b> (<code>|</code> starts a new line, <code>||</code> prints the character <code>|</code>) and set Font, Size, Align X, Line Spacing and Depth. <b>Back Face</b> closes the back of extruded text.</li>
+<li>Set the timing: <b>Start Frame</b>, <b>Unit Duration</b> (frames per unit) and <b>Delay</b> (frames between the starts of neighbouring units: 0 = all together). For an exit turn on <b>Use Out</b> and set Out Frame, Out Duration and Out Delay.</li>
+<li>Choose <b>Unit</b> (Character / Word / Line / All), <b>Order</b> (Forward / Reverse / Center Out / Edges In / Random) and <b>Ease</b>.</li>
+<li>Combine the effects: <b>Fade</b>, <b>Scale</b>, <b>Grow From</b>, <b>Slide</b>, <b>Rotate</b>, <b>Bounce</b>. <b>Anchor</b> sets the pivot; <b>Anchor Per Unit</b> moves it to each word or line.</li></ol>
+<h3>Presets</h3>
+<p>With a Text Reveal object active, the panel shows a preset list with <b>Apply</b>, <b>Save</b>, <b>Delete</b> and <b>Folder</b> buttons. Picking a preset from the list applies it at once to the active object and to every selected object with Text Reveal. <b>Save</b> keeps the look, timing, font and material; the text and the Start / Out Frame are saved only if you tick them in the dialog. Deleted presets move to the <code>_deleted</code> folder.</p>
+<p>Built-in presets: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
+<div class="note"><b>Fade</b> needs a material that reads the <code>hud_fade</code> attribute. The default <code>TextReveal_Fade</code> does; if it is missing, applying a preset that uses it rebuilds it.</div>
+
+<h2 id="faq">7. Common problems</h2>
+<table><tr><th>Symptom</th><th>Cause and what to do</th></tr>
+<tr><td>A HUD element appeared but is empty</td><td>New elements are created as Static and must be visible. If the element is in Animated mode, the frame = Start Frame: go to a frame after it or turn on Static / Preview All.</td></tr>
+<tr><td>The label is mirrored</td><td>Turn on Face Camera (or Mirror Text X/Y/Z).</td></tr>
+<tr><td>The text goes out of bounds and gets cut</td><td>A neighbouring surface is closer to the camera than the HUD plane (Measure Diameter). Lift the object along the normal.</td></tr>
+<tr><td>The Angle label shows something other than the panel</td><td>The Angle value in the panel is the starting one; the angle is set by the handles A/B (it is shown by the line "Angle from handles A/B").</td></tr>
+<tr><td>The diameter Label handle does not move the label</td><td>The Across / Text Center style only rotates the line. Set the Leader style (Add Handles does it by itself).</td></tr>
+<tr><td>The render is black after Gradient Mask</td><td>Press Surface Mode (brings back the regular output); Load &amp; Apply now connects the compositor by itself.</td></tr>
+<tr><td>Proximity Alpha: everything is transparent / nothing is visible</td><td>Adjust Falloff Start / End in the modifier to the scene size.</td></tr>
+<tr><td>The Add HUD buttons say "Library not found"</td><td>Check <b>HUD Library</b> in the addon Preferences.</td></tr>
+<tr><td>STEP Pipeline: "Report" crashes (KeyError Lmax_mm)</td><td>An old version of the addon. Install the version from the repository.</td></tr>
+<tr><td>The "·" symbol is not shown in the label</td><td>Bfont Regular and Artifakt Element Thin have it; check which font is set in HUD Style → Font.</td></tr>
+<tr><td>The Run button does not work / the script is not found</td><td>STEP Pipeline expects <code>…\AssetsLibrary\EXM_Pipeline</code> and the CADder addon; without them the panel is empty.</td></tr></table>
+
+<h2 id="unv">What could not be verified</h2>
+<ul>
+<li>STEP Pipeline on other files, Materials only / Rig only separately.</li>
+<li>CAD Auto-Rig on a real model (the test is a synthetic assembly).</li>
+<li>Light Rig: Additional / Spots / Points in use; moving a preset between files.</li>
+<li>HUD Measure: Angle from Selection, Outer, Ruler/Dimension.</li>
+<li>HUD Section / Volume Cut: Real cap, Close gaps, the Ghost/Wire/Edge/Fill parameter group; Box, Cylinder, Custom.</li>
+<li>HUD FUI: the Counter modes, the Bars types, Brackets Frame, Show Fill.</li>
+<li>Render Passes: Render Frame N, a full run of two passes, Esc.</li>
+<li>Reveal Passes: the Wireframe pass to the end, the animation of a frame series.</li>
+<li>Glass Reveal: rendering a whole animation, Eevee / Cycles, a scene with library override in a live Blender.</li></ul>
+
+<p style="margin-top:40px;color:var(--mute)">Rost Production Tools 4.4 · Blender 5.2 · the guide was checked against the addon and updated on 15 Dec 2026; the panel screenshots were taken in Blender 5.2.1.</p>
+
+</main>
+</div>
+<script>
+(function(){
+var toc=document.getElementById('toc');
+document.querySelectorAll('main h2,main h3').forEach(function(h){
+ if(!h.id){h.id='h'+Math.random().toString(36).slice(2,7);}
+ var a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;if(h.tagName==='H3')a.className='s2';toc.appendChild(a);});
+var b=document.createElement('button');b.className='tg';b.textContent='Theme: auto';
+var modes=['auto','dark','light'],i=0;
+b.onclick=function(){i=(i+1)%3;document.documentElement.setAttribute('data-theme',modes[i]);b.textContent='Theme: '+['auto','dark','light'][i];};
+toc.appendChild(b);
+})();
+</script>
+</body></html>

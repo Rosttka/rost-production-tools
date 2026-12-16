@@ -1,11 +1,11 @@
-# Rost Glass Reveal 2 (вбудовано в Rost Production Tools)
-# Перехід між "справжніми" матеріалами та альтернативним виглядом (скло / колір / будь-який матеріал) + повна прозорість.
-# Недеструктивно: оригінальні об'єкти, меші й матеріали НЕ змінюються. Будуються копії об'єктів (спільна геометрія,
-# власні копії матеріалів, слід за оригіналом через Copy Transforms). Єдина зміна на оригіналах: hide_render + прихований
-# у в'юпорті (стан запам'ятовується; Remove відновлює). Працює з library override.
-# Кілька груп на сцену, кожна зі своїм контролером і таймінгом.
-# Контролер (Empty) має 2 канали: visible (0 = невидимий, 1 = видимий) і natural (0 = альтернатива, 1 = справжні матеріали).
-# Workbench: колір і альфа драйверами на diffuse_color. Cycles/Eevee: вузли в копії матеріалу
+# Rost Glass Reveal 2 (built into Rost Production Tools)
+# A transition between the "real" materials and an alternative look (glass / colour / any material) + full transparency.
+# Non-destructive: the original objects, meshes and materials are NOT changed. Object copies are built (shared geometry,
+# their own material copies, following the original through Copy Transforms). The only change to the originals: hide_render + hidden
+# in the viewport (the state is remembered; Remove restores it). Works with library override.
+# Several groups per scene, each with its own controller and timing.
+# The controller (Empty) has 2 channels: visible (0 = invisible, 1 = visible) and natural (0 = alternative, 1 = real materials).
+# Workbench: colour and alpha through drivers on diffuse_color. Cycles/Eevee: nodes inside the material copy
 #   out = Mix(visible; Transparent, Mix(natural; Alt, Original)).
 import bpy
 import json
@@ -13,17 +13,17 @@ from bpy.props import (BoolProperty, StringProperty, FloatProperty, IntProperty,
                        PointerProperty, FloatVectorProperty, CollectionProperty)
 
 PFX = "GR_"
-TAG = "gr_build"      # стара схема (reveal/solid), лише для видалення старих збірок
-TAG2 = "gr2_build"    # нова схема (групи)
+TAG = "gr_build"      # old scheme (reveal/solid), only for removing old builds
+TAG2 = "gr2_build"    # new scheme (groups)
 MIN_TRANSPARENT_BOUNCES = 64
 
 SCENARIOS = (
-    ('GLASS_APPEAR_REAL', "Appear as glass → real", "Скло з'являється, потім переходить у справжні матеріали"),
-    ('REAL_GLASS_VANISH', "Real → glass → vanish", "Справжній вигляд → скло → повна прозорість"),
-    ('REAL_TO_ALT', "Real → alternative", "Справжній вигляд переходить в альтернативний"),
-    ('ALT_TO_REAL', "Alternative → real", "Альтернативний вигляд переходить у справжній"),
-    ('FADE_IN', "Fade in (real)", "Об'єкт плавно з'являється зі справжніми матеріалами"),
-    ('FADE_OUT', "Fade out (real)", "Об'єкт зі справжніми матеріалами плавно зникає"),
+    ('GLASS_APPEAR_REAL', "Appear as glass → real", "Glass appears, then turns into the real materials"),
+    ('REAL_GLASS_VANISH', "Real → glass → vanish", "Real look → glass → full transparency"),
+    ('REAL_TO_ALT', "Real → alternative", "The real look turns into the alternative"),
+    ('ALT_TO_REAL', "Alternative → real", "The alternative look turns into the real one"),
+    ('FADE_IN', "Fade in (real)", "The object fades in with its real materials"),
+    ('FADE_OUT', "Fade out (real)", "The object with its real materials fades out"),
 )
 
 
@@ -41,7 +41,7 @@ def _redraw_all():
 
 
 def _rebuild_alt(sc, group):
-    """Перебудовує альтернативний вигляд у матеріалах існуючої групи (після зміни Alternative / Material)."""
+    """Rebuilds the alternative look in the materials of an existing group (after Alternative / Material changed)."""
     ctrl = group.obj
     cfg = group.cfg
     if not ctrl:
@@ -97,27 +97,27 @@ def _on_alt_change(self, context):
 # ------------------------------------------------------------------ settings
 class ROSTGR_Setup(bpy.types.PropertyGroup):
     source: PointerProperty(type=bpy.types.Collection, name="Source",
-                            description="Колекція об'єктів. Порожньо = виділені об'єкти")
+                            description="A collection of objects. Empty = the selected objects")
     alt_mode: EnumProperty(name="Alternative", items=(
-        ('THIN', "Thin glass", "Тонке скло: Transparent + відблиск за Fresnel. Швидке, без заломлення"),
-        ('GLASS', "Glass", "Справжнє скло (Glass BSDF із заломленням). Для багатьох вкладених деталей важке"),
-        ('COLOR', "Solid color", "Суцільний колір (Principled)"),
-        ('CUSTOM', "Custom material", "Будь-який ваш матеріал (його вузли копіюються в копії)")), default='THIN',
+        ('THIN', "Thin glass", "Thin glass: Transparent + a Fresnel highlight. Fast, no refraction"),
+        ('GLASS', "Glass", "Real glass (Glass BSDF with refraction). Heavy for many nested parts"),
+        ('COLOR', "Solid color", "A solid colour (Principled)"),
+        ('CUSTOM', "Custom material", "Any material of yours (its nodes are copied into the copies)")), default='THIN',
         update=_on_alt_change)
     alt_material: PointerProperty(type=bpy.types.Material, name="Material", update=_on_alt_change)
     alt_alpha: FloatProperty(name="Opacity", default=1.0, min=0.0, max=1.0,
-                             description="Непрозорість альтернативного вигляду в Cycles/Eevee (1 = повний ефект скла чи кольору)")
+                             description="Opacity of the alternative look in Cycles/Eevee (1 = the full glass or colour effect)")
     vp_alpha: FloatProperty(name="Viewport Alpha", default=0.15, min=0.0, max=1.0,
-                            description="Прозорість у Workbench (для Custom береться з Viewport Display матеріалу)")
+                            description="Transparency in Workbench (for Custom it is taken from the material Viewport Display)")
     alt_color: FloatVectorProperty(name="Color", subtype='COLOR', size=3, default=(0.6, 0.82, 0.95), min=0.0, max=1.0)
-    # канал Visible: 0 = невидимий, 1 = видимий
-    v_use: BoolProperty(name="Visible", default=True, description="Ключувати канал Visible (інакше константа з поля From)")
+    # Visible channel: 0 = invisible, 1 = visible
+    v_use: BoolProperty(name="Visible", default=True, description="Keyframe the Visible channel (otherwise a constant from the From field)")
     v_start: IntProperty(name="Start", default=90)
     v_len: IntProperty(name="Len", default=20, min=1)
     v_from: FloatProperty(name="From", default=0.0, min=0.0, max=1.0)
     v_to: FloatProperty(name="To", default=1.0, min=0.0, max=1.0)
-    # канал Natural: 0 = альтернатива, 1 = справжні матеріали
-    n_use: BoolProperty(name="Natural", default=True, description="Ключувати канал Natural (інакше константа з поля From)")
+    # Natural channel: 0 = alternative, 1 = real materials
+    n_use: BoolProperty(name="Natural", default=True, description="Keyframe the Natural channel (otherwise a constant from the From field)")
     n_start: IntProperty(name="Start", default=220)
     n_len: IntProperty(name="Len", default=30, min=1)
     n_from: FloatProperty(name="From", default=0.0, min=0.0, max=1.0)
@@ -136,9 +136,9 @@ class ROSTGR_Settings(bpy.types.PropertyGroup):
     groups: CollectionProperty(type=ROSTGR_Group)
     active: IntProperty(default=0)
     hide_originals: BoolProperty(name="Hide originals", default=True,
-                                 description="Сховати оригінали в рендері й в'юпорті (копії їх замінюють). Remove відновлює")
+                                 description="Hide the originals in the render and viewport (the copies replace them). Remove restores them")
     show_new: BoolProperty(name="New group", default=True)
-    ctrl: StringProperty()   # стара схема (до груп): лише для видалення
+    ctrl: StringProperty()   # old scheme (before groups): only for removal
 
 
 # ------------------------------------------------------------------ helpers
@@ -222,7 +222,7 @@ def _var(d, nm, ctrl, path):
 
 
 def _drive(idb, path, idx, ctrl, expr, vars_):
-    """Драйвер на властивість ID (матеріал або node_tree). vars_ = [(ім'я, шлях на контролері)]."""
+    """A driver on an ID property (material or node_tree). vars_ = [(name, path on the controller)]."""
     fc = idb.driver_add(path) if idx < 0 else idb.driver_add(path, idx)
     d = fc.driver
     d.type = 'SCRIPTED'
@@ -241,7 +241,7 @@ _SKIP_PROPS = {"name", "label", "location", "width", "height", "dimensions", "in
 
 
 def _copy_nodes(src_nt, dst_nt, offset):
-    """Копіює вузли шейдера (без Output) з одного дерева в інше. Повертає вихідний сокет, що йшов у Surface."""
+    """Copies shader nodes (without Output) from one tree to another. Returns the output socket that went into Surface."""
     mapping = {}
     outs = [n for n in src_nt.nodes if n.bl_idname == 'ShaderNodeOutputMaterial']
     out = None
@@ -289,19 +289,19 @@ def _copy_nodes(src_nt, dst_nt, offset):
 
 
 def _alt_shader(c, ctrl, cfg, loc):
-    """Будує альтернативний шейдер у матеріалі c. Повертає вихідний сокет."""
+    """Builds the alternative shader in material c. Returns the output socket."""
     nt = c.node_tree
     N = nt.nodes
     L = nt.links
     x, y = loc
     mode = cfg.alt_mode
     tint = None
-    tint_in = None   # (вузол, ім'я входу) з кольором, що керується з контролера
+    tint_in = None   # (node, input name) with a colour driven from the controller
     if mode == 'CUSTOM' and cfg.alt_material and cfg.alt_material.node_tree:
         sock = _copy_nodes(cfg.alt_material.node_tree, nt, (x - 200, y - 700))
         if sock is not None:
             return sock
-        mode = 'THIN'   # у матеріалі нема шейдера на виході
+        mode = 'THIN'   # the material has no shader on its output
     if mode == 'GLASS':
         g = N.new('ShaderNodeBsdfGlass')
         g.name = "GR_AltGlass"
@@ -337,12 +337,12 @@ def _alt_shader(c, ctrl, cfg, loc):
         L.new(g.outputs[0], m.inputs[2])
         core = m.outputs[0]
         tint_in = (t, 'Color')
-    # колір, що керується з контролера
+    # colour driven from the controller
     n, nm = tint_in
     for i in range(3):
         _drive(nt, 'nodes["%s"].inputs["%s"].default_value' % (n.name, nm), i, ctrl, "gc",
                [("gc", '["alt_color"][%d]' % i)])
-    # скло не кидає тінь (тіньові промені проходять крізь)
+    # glass casts no shadow (shadow rays pass through)
     lp = N.new('ShaderNodeLightPath')
     lp.name = "GR_AltLP"
     lp.location = (x + 200, y + 260)
@@ -355,7 +355,7 @@ def _alt_shader(c, ctrl, cfg, loc):
     L.new(lp.outputs['Is Shadow Ray'], ms.inputs[0])
     L.new(core, ms.inputs[1])
     L.new(tr.outputs[0], ms.inputs[2])
-    # прозорість альтернативи (керується з контролера): fac = alpha, 0 -> Transparent
+    # opacity of the alternative (driven from the controller): fac = alpha, 0 -> Transparent
     tr2 = N.new('ShaderNodeBsdfTransparent')
     tr2.name = "GR_AltAlphaT"
     tr2.location = (x + 420, y - 200)
@@ -416,7 +416,7 @@ def _build_nodes(c, ctrl, cfg):
 
 
 def _make_mat(src, ctrl, cfg, gid):
-    """Локальна копія матеріалу з драйверами (Workbench) і вузлами (Cycles/Eevee). Оригінал не чіпаємо."""
+    """A local material copy with drivers (Workbench) and nodes (Cycles/Eevee). The original is not touched."""
     c = src.copy()
     c.name = src.name + "_GR"
     c[TAG2] = gid
@@ -501,7 +501,7 @@ def _remove_group(sc, group):
     n_obj = 0
     for o in [o for o in bpy.data.objects if o.get(TAG2) == gid]:
         if o.name == ctrl_name:
-            continue   # контролер теж має тег; видаляємо його окремо, останнім
+            continue   # the controller also has the tag; it is removed separately, last
         bpy.data.objects.remove(o, do_unlink=True)
         n_obj += 1
     for m in [m for m in bpy.data.materials if m.get(TAG2) == gid]:
@@ -518,7 +518,7 @@ def _remove_group(sc, group):
 
 
 def _remove_legacy(sc):
-    """Стара збірка (reveal/solid): видалення за тегом gr_build."""
+    """Old build (reveal/solid): removal by the gr_build tag."""
     st = sc.rost_gr
     ctrl = bpy.data.objects.get(st.ctrl) if st.ctrl else None
     states = {}
@@ -559,7 +559,7 @@ def _remove_legacy(sc):
 class ROSTGR_OT_build(bpy.types.Operator):
     bl_idname = "rost_gr.build"
     bl_label = "Build"
-    bl_description = "Створити групу: копії з альтернативним виглядом (оригінали й матеріали не змінюються)"
+    bl_description = "Create a group: copies with an alternative look (originals and materials are not changed)"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -567,11 +567,11 @@ class ROSTGR_OT_build(bpy.types.Operator):
         st = sc.rost_gr
         cfg = st.new
         if cfg.alt_mode == 'CUSTOM' and not cfg.alt_material:
-            self.report({'ERROR'}, "Custom: оберіть матеріал")
+            self.report({'ERROR'}, "Custom: choose a material")
             return {'CANCELLED'}
         objs, skipped, busy = _gather(context, cfg)
         if not objs:
-            self.report({'ERROR'}, "Немає мешів: вкажіть колекцію або виділіть об'єкти (зайняті іншою групою: %d)" % busy)
+            self.report({'ERROR'}, "No meshes: specify a collection or select objects (taken by another group: %d)" % busy)
             return {'CANCELLED'}
         name = cfg.source.name if cfg.source else "Selection"
         ctrl = bpy.data.objects.new(PFX + name + "_Ctrl", None)
@@ -591,10 +591,10 @@ class ROSTGR_OT_build(bpy.types.Operator):
             dc = cfg.alt_material.diffuse_color
             color = [dc[0], dc[1], dc[2]]
             vp_alpha = dc[3]
-        _set_prop(ctrl, "visible", 0.0, 0.0, 1.0, "0 = невидимий, 1 = видимий")
-        _set_prop(ctrl, "natural", 0.0, 0.0, 1.0, "0 = альтернативний вигляд, 1 = справжні матеріали")
-        _set_prop(ctrl, "alt_alpha", float(alpha), 0.0, 1.0, "Непрозорість альтернативного вигляду (Cycles/Eevee)")
-        _set_prop(ctrl, "vp_alpha", float(vp_alpha), 0.0, 1.0, "Прозорість альтернативного вигляду у Workbench")
+        _set_prop(ctrl, "visible", 0.0, 0.0, 1.0, "0 = invisible, 1 = visible")
+        _set_prop(ctrl, "natural", 0.0, 0.0, 1.0, "0 = alternative look, 1 = real materials")
+        _set_prop(ctrl, "alt_alpha", float(alpha), 0.0, 1.0, "Opacity of the alternative look (Cycles/Eevee)")
+        _set_prop(ctrl, "vp_alpha", float(vp_alpha), 0.0, 1.0, "Transparency of the alternative look in Workbench")
         ctrl["alt_color"] = [float(c) for c in color]
         ctrl.id_properties_ui("alt_color").update(subtype='COLOR', min=0.0, max=1.0)
 
@@ -650,7 +650,7 @@ class ROSTGR_OT_build(bpy.types.Operator):
             bpy.data.materials.remove(default_src)
         ctrl["gr_states"] = json.dumps(states)
         _key_timing(ctrl, cfg)
-        # Cycles: багато прозорих шарів потребують запасу
+        # Cycles: many transparent layers need headroom
         try:
             cy = sc.cycles
             if cy.transparent_max_bounces < MIN_TRANSPARENT_BOUNCES:
@@ -676,17 +676,17 @@ class ROSTGR_OT_build(bpy.types.Operator):
             _BUSY[0] = False
         st.active = len(st.groups) - 1
         sc.frame_set(sc.frame_current)
-        msg = "Копій: %d, матеріалів: %d" % (len(objs) - n_nomat, len(mats))
+        msg = "Copies: %d, materials: %d" % (len(objs) - n_nomat, len(mats))
         if skipped:
-            msg += " · не-мешів: %d" % skipped
+            msg += " · non-meshes: %d" % skipped
         if busy:
-            msg += " · зайнято іншою групою: %d" % busy
+            msg += " · taken by another group: %d" % busy
         if n_nomat:
-            msg += " · без матеріалів: %d" % n_nomat
+            msg += " · without materials: %d" % n_nomat
         if n_mod_skipped:
-            msg += " · модифікаторів не скопійовано: %d" % n_mod_skipped
+            msg += " · modifiers not copied: %d" % n_mod_skipped
         if n_no_hide:
-            msg += " · оригінали не сховано: %d" % n_no_hide
+            msg += " · originals not hidden: %d" % n_no_hide
         g.status = msg
         self.report({'INFO'}, msg)
         return {'FINISHED'}
@@ -695,13 +695,13 @@ class ROSTGR_OT_build(bpy.types.Operator):
 class ROSTGR_OT_timing(bpy.types.Operator):
     bl_idname = "rost_gr.timing"
     bl_label = "Apply Timing"
-    bl_description = "Переставити ключі каналів Visible / Natural за полями (ручні правки кривих перезапишуться)"
+    bl_description = "Re-place the Visible / Natural channel keys from the fields (manual curve edits will be overwritten)"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         g = _active_group(context.scene)
         if not g or not g.obj:
-            self.report({'ERROR'}, "Групи немає")
+            self.report({'ERROR'}, "No group")
             return {'CANCELLED'}
         _key_timing(g.obj, g.cfg)
         context.scene.frame_set(context.scene.frame_current)
@@ -711,10 +711,10 @@ class ROSTGR_OT_timing(bpy.types.Operator):
 class ROSTGR_OT_scenario(bpy.types.Operator):
     bl_idname = "rost_gr.scenario"
     bl_label = "Scenario"
-    bl_description = "Заповнити таймінг каналів за готовим сценарієм (від поточного кадру)"
+    bl_description = "Fill in the channel timing from a ready scenario (from the current frame)"
     bl_options = {'REGISTER', 'UNDO'}
     scenario: EnumProperty(items=SCENARIOS, name="Scenario")
-    target: IntProperty(default=-1)   # -1 = нова група, інакше індекс групи
+    target: IntProperty(default=-1)   # -1 = a new group, otherwise the group index
 
     def execute(self, context):
         st = context.scene.rost_gr
@@ -729,7 +729,7 @@ class ROSTGR_OT_scenario(bpy.types.Operator):
 class ROSTGR_OT_remove(bpy.types.Operator):
     bl_idname = "rost_gr.remove"
     bl_label = "Remove"
-    bl_description = "Видалити активну групу (копії, їхні матеріали, контролер) і відновити її оригінали"
+    bl_description = "Delete the active group (copies, their materials, controller) and restore its originals"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
@@ -743,19 +743,19 @@ class ROSTGR_OT_remove(bpy.types.Operator):
         st.active = max(0, min(st.active, len(st.groups) - 1))
         if len(st.groups) == 0:
             _restore_bounces(sc)
-        self.report({'INFO'}, "Видалено копій: %d, оригінали відновлено" % n)
+        self.report({'INFO'}, "Copies deleted: %d, originals restored" % n)
         return {'FINISHED'}
 
 
 class ROSTGR_OT_remove_legacy(bpy.types.Operator):
     bl_idname = "rost_gr.remove_legacy"
     bl_label = "Remove old build"
-    bl_description = "Видалити стару збірку (reveal/solid) і відновити оригінали"
+    bl_description = "Delete the old build (reveal/solid) and restore the originals"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
         n = _remove_legacy(context.scene)
-        self.report({'INFO'}, "Видалено копій: %d, оригінали відновлено" % n)
+        self.report({'INFO'}, "Copies deleted: %d, originals restored" % n)
         return {'FINISHED'}
 
 
@@ -778,7 +778,7 @@ class ROSTGR_OT_select_ctrl(bpy.types.Operator):
 # ------------------------------------------------------------------ panel
 class ROSTGR_UL_groups(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
-        layout.label(text=item.obj.name if item.obj else "(втрачено)", icon='MOD_OPACITY')
+        layout.label(text=item.obj.name if item.obj else "(lost)", icon='MOD_OPACITY')
 
 
 def _draw_timing(L, cfg, target):
@@ -811,7 +811,7 @@ class ROSTGR_PT_panel(bpy.types.Panel):
         st = sc.rost_gr
         if st.ctrl:
             box = L.box()
-            box.label(text="Знайдено стару збірку (reveal/solid)", icon='ERROR')
+            box.label(text="An old build (reveal/solid) was found", icon='ERROR')
             box.operator("rost_gr.remove_legacy", icon='TRASH')
         if len(st.groups):
             L.template_list("ROSTGR_UL_groups", "", st, "groups", st, "active", rows=2)
@@ -841,7 +841,7 @@ class ROSTGR_PT_panel(bpy.types.Panel):
         head.label(text="New group (settings apply to the next Build)", icon='ADD')
         if body is not None:
             cfg = st.new
-            body.label(text="Змінює лише НАСТУПНИЙ Build, не наявні групи", icon='INFO')
+            body.label(text="Changes only the NEXT Build, not existing groups", icon='INFO')
             body.prop(cfg, "source")
             body.prop(cfg, "alt_mode", text="For new group")
             if cfg.alt_mode == 'CUSTOM':

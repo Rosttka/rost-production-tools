@@ -79,6 +79,7 @@ td:first-child{white-space:nowrap}
 <nav id="toc"><b>Rost Production Tools 4.4</b></nav>
 <main>
 <h1>Rost Production Tools 4.4 — гайд</h1>
+<p class="lang"><b>Українська</b> · <a href="guide_en.html">English</a></p>
 <p class="lead">Аддон для Blender 5.2: STEP-конвеєр, авториг, світло, HUD-графіка, пас-рендер, Reveal Passes, Glass Reveal. Усе нижче запущено на тестовій сцені (помаранчевий пристрій з ручкою, куполом і панеллю); що не вдалося перевірити — позначено <b>«Не перевірено»</b>.</p>
 
 <h2 id="map">Карта інструментів</h2>
@@ -107,6 +108,7 @@ td:first-child{white-space:nowrap}
 <li><a class="n" href="#rp">Render Passes</a> — Рендерить список view layers по черзі як «паси», кожен із власними Alpha, Denoise, семплами й шляхом. Є пресети якості, зручно для швидких чернеток. <a class="m" href="#rp">детально →</a></li>
 <li><a class="n" href="#rv">Reveal Passes</a> — Одним Build розкладає оболонку на проходи original, alternative, line і object mask для монтажу в DaVinci / Fusion. Працює лише з Cycles. <a class="m" href="#rv">детально →</a></li>
 <li><a class="n" href="#glass">Glass Reveal</a> — Плавно перетворює деталі зі справжніх матеріалів на скло, колір чи будь-який ваш матеріал і назад, а також робить їх невидимими. Працює прямо в рендері (Workbench і Cycles), кілька груп із власним таймінгом. <a class="m" href="#glass">детально →</a></li>
+<li><a class="n" href="#textreveal">Text Reveal</a> — Поява та зникнення тексту по буквах, словах чи рядках, з пресетами. <a class="m" href="#textreveal">деталі →</a></li>
 </ul></section>
 </div>
 <p style="font-size:13.5px;color:var(--mute)">Щось не працює? <a href="#faq" style="color:var(--accent)">Типові проблеми</a> · що не вдалося перевірити: <a href="#unv" style="color:var(--accent)">список</a>.</p>
@@ -117,7 +119,7 @@ td:first-child{white-space:nowrap}
 Порядок панелей: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD Style · HUD FUI · Rost Light Rig · STEP Pipeline. Усі згорнуті за замовчуванням. Рушій для всіх інструментів — <b>Cycles</b>.</div>
 <div class="note"><b>Library Override.</b> Якщо матеріали прийшли з лінкованої бібліотеки (Library Override), HUD-інструменти локалізують їх у копії <code>.local</code>; кнопка <b>Sync Local Materials</b> (Production Tools) оновлює такі копії після змін в оригіналі.</div>
 
-<div class="note">HUD-інструменти беруть шаблони з бібліотеки <code>HUD_Elements.blend</code> (шлях — у Preferences аддона, поле <b>HUD Library</b>; поруч папки <code>Callout_Presets</code>, файли <code>HUD_FUI.blend</code> та ін.). Без цих файлів кнопки Add повертають помилку «Не знайдено бібліотеку».</div>
+<div class="note">HUD-інструменти беруть шаблони з бібліотеки <code>HUD_Elements.blend</code> (шлях — у Preferences аддона, поле <b>HUD Library</b>; поруч папки <code>Callout_Presets</code>, файли <code>HUD_FUI.blend</code> та ін.). Без цих файлів кнопки Add повертають помилку «Library not found».</div>
 <div class="note">Усі HUD-елементи анімовані: <b>Start Frame</b> ставиться на кадр, на якому ти натиснув Add. На самому стартовому кадрі елемент ще порожній — переглядай на кадрах після нього або вмикай <b>Preview Full</b> / <b>Preview All</b>.</div>
 
 <h2 id="step">1. STEP Pipeline</h2>
@@ -128,10 +130,10 @@ td:first-child{white-space:nowrap}
 <div class="shot"><div class="im"><img src="img/step-01-panel-before.png" alt="STEP Pipeline до запуску"></div><div class="cap"><span class="tag t-do">ДО</span>Панель перед запуском: шлях до .stp, три галочки, Run.</div></div>
 <div>
 <ol class="steps">
-<li>Розгорни <b>STEP Pipeline</b>. У полі <b>Імпорт</b> вкажи <code>.stp</code> файл.</li>
-<li>Галочки: <b>Нова сцена</b> (модель імпортується в окрему сцену), <b>Тесселяція 0.4 мм / 12°</b>, <b>Риг</b>.</li>
-<li>Натисни <b>Run</b>. На шафі <code>6500CO0604</code> весь цикл зайняв <b>76.5 с</b>; у блоці <b>Статус</b> зʼявляється <code>done</code> і час.</li>
-<li>Розгорни <b>Звіт</b> — там фарба, незнайдені матеріали, кути дверей, газліфти.</li>
+<li>Розгорни <b>STEP Pipeline</b>. У полі <b>Import</b> вкажи <code>.stp</code> файл.</li>
+<li>Галочки: <b>New scene</b> (модель імпортується в окрему сцену), <b>Tessellation 0.4 mm / 12°</b>, <b>Rig</b>.</li>
+<li>Натисни <b>Run</b>. На шафі <code>6500CO0604</code> весь цикл зайняв <b>76.5 с</b>; у блоці <b>Status</b> зʼявляється <code>done</code> і час.</li>
+<li>Розгорни <b>Report</b> — там фарба, незнайдені матеріали, кути дверей, газліфти.</li>
 </ol>
 </div></div>
 
@@ -140,7 +142,7 @@ td:first-child{white-space:nowrap}
 <div class="shot"><div class="im"><img src="img/step-04-rig-open.jpg" alt="Риг: двері відкриті"></div><div class="cap"><span class="tag t-res">РИГ</span>Те саме після повороту дверей і кришки ригом (позу ставить скрипт; кути — у звіті).</div></div>
 </div>
 <div class="split">
-<div class="shot"><div class="im"><img src="img/step-03-panel-after.png" alt="Панель після Run"></div><div class="cap"><span class="tag t-res">ПІСЛЯ</span>Статус <code>done</code>, «Риг побудовано», розгорнутий звіт.</div></div>
+<div class="shot"><div class="im"><img src="img/step-03-panel-after.png" alt="Панель після Run"></div><div class="cap"><span class="tag t-res">ПІСЛЯ</span>Статус <code>done</code>, «Rig built», розгорнутий звіт.</div></div>
 <div>
 <h4>Що показує звіт</h4>
 <p>Фарба (<code>RAL 7035 textured</code>), список деталей без матеріалу, по кожних дверях — кут відкриття і чим він обмежений (<code>max_deg</code> або геометрія), замки, газліфти: хід у градусах і геометричний кут. Для шафи 6500CO0604: BD/FD 180°, TD 95°, газліфти L/R 95° (геом. 137.6°).</p>
@@ -153,18 +155,18 @@ td:first-child{white-space:nowrap}
 <tr><td>Rig only</td><td>Лише побудова ригу дверей/газліфтів.</td></tr>
 <tr><td>Reset rig pose</td><td>Повертає риг у вихідну (закриту) позу.</td></tr></table>
 
-<h3>Деталізація (крупні плани)</h3>
+<h3>Деталізація (Detail, крупні плани)</h3>
 <div class="what"><b class="t">Що це</b>Перетесселяція виділених деталей дрібніше — для крупних планів, де 0.4 мм видно гранями.</div>
 <div class="row">
 <div class="shot"><div class="im"><img src="img/step-05-retess-before.jpg" alt="Деталь до перетесселяції"></div><div class="cap"><span class="tag t-do">ДО</span>Виділена деталь, 15 325 вершин, грані читаються.</div></div>
 <div class="shot"><div class="im"><img src="img/step-06-retess-after.jpg" alt="Деталь після перетесселяції"></div><div class="cap"><span class="tag t-res">ПІСЛЯ</span>Відхилення 0.05 мм / 5° → 95 414 вершин, 17 с.</div></div>
 </div>
 <div class="split">
-<div class="shot"><div class="im"><img src="img/step-07-panel-retess.png" alt="Панель після перетесселяції"></div><div class="cap">Рядок «Останнє: 1 дет., 0.05 мм / 5°, 15325→…»; кнопка ↺ справа відкочує.</div></div>
+<div class="shot"><div class="im"><img src="img/step-07-panel-retess.png" alt="Панель після перетесселяції"></div><div class="cap">Рядок «Last: 1 parts, 0.05 mm / 5°, 15325→…»; кнопка ↺ справа відкочує.</div></div>
 <div><ol class="steps">
 <li>Виділи деталь(і).</li>
-<li>Постав <b>Відхилення, мм</b> (0.05 — крупний план) і <b>Кут, °</b>.</li>
-<li><b>Перетесселювати виділене</b>. Іконка справа повертає попередню сітку.</li></ol>
+<li>Постав <b>Deviation, mm</b> (0.05 — крупний план) і <b>Angle, °</b>.</li>
+<li><b>Re-tessellate selected</b>. Іконка справа повертає попередню сітку.</li></ol>
 <div class="warn">Кількість вершин росте ~6× — перетесселюй лише те, що потрапляє в крупний план.</div></div></div>
 
 <div class="unv">Запущено лише на одному файлі (6500CO0604). Інші STEP, режим без галочки «Нова сцена» і Materials only/Rig only окремо — не проганялися.</div>
@@ -172,14 +174,14 @@ td:first-child{white-space:nowrap}
 <h2 id="rig">2. CAD Auto-Rig (UE)</h2>
 <div class="what"><b class="t">Що це</b>Кнопка в Production Tools → блок <b>Rigging</b>. Будує арматуру для будь-якої моделі з окремих мешів: по кістці <code>B_&lt;імʼя меша&gt;</code> на кожен виділений меш у його півоті. Інструмент розрахований на <b>сантиметрові сцени для експорту в Unreal Engine</b> (звідси «(UE)» у назві).</div>
 <div class="split">
-<div class="shot"><div class="im"><img src="img/tools-01-panel.png" alt="Production Tools з налаштуваннями ригу"></div><div class="cap">Production Tools: блок Rigging з розгорнутими «Налаштування».</div></div>
+<div class="shot"><div class="im"><img src="img/tools-01-panel.png" alt="Production Tools з налаштуваннями ригу"></div><div class="cap">Production Tools: блок Rigging з розгорнутими «Settings».</div></div>
 <div>
 <h4>Що створюється</h4>
 <ul>
 <li>Арматура <code>Armature</code> (імʼя фіксоване — так Unreal не додає зайву кореневу кістку) і корінь <code>RigRoot</code>.</li>
 <li>Кістка <code>B_&lt;mesh&gt;</code> на кожен меш; ієрархія кісток = ієрархія обʼєктів.</li>
 <li>За замовчуванням меші кріпляться <b>до кісток як до батька</b> (Parent Type = Bone), без vertex groups і модифікатора Armature. Режим <b>Vertex groups (для експорту в UE)</b> у налаштуваннях повертає vertex group + Armature modifier, потрібні для FBX skeletal mesh.</li>
-<li>Кріплення, імена яких починаються з патерна (<b>Кріплення</b>, типово <code>STK-</code>) → кістка-кільце (з автоосью).</li>
+<li>Кріплення, імена яких починаються з патерна (<b>Fasteners</b>, типово <code>STK-</code>) → кістка-кільце (з автоосью).</li>
 <li>Empty → допоміжні кістки, не деформують. Колекція <code>NoBone</code> або властивість <code>no_bone</code> → деталь їде з кісткою батька.</li>
 <li>Повторний запуск безпечний: імена кісток не змінюються, анімація лишається; позу перед повторним зчитуванням скинуто, тож спокій не зсувається.</li>
 <li>Контракт імен для Unreal: <code>Armature</code> / <code>RigRoot</code> / <code>B_&lt;mesh&gt;</code>. Якщо в файлі вже є інший обʼєкт <code>Armature</code>, він автоматично перейменовується (<code>Armature_&lt;сцена&gt;</code> / <code>Armature_old</code>), а нова арматура завжди називається <code>Armature</code>.</li></ul></div></div>
@@ -197,14 +199,14 @@ td:first-child{white-space:nowrap}
 
 <h3>Налаштування</h3>
 <table><tr><th>Параметр</th><th>Що робить</th></tr>
-<tr><td>Кріплення</td><td>Патерн імені кріплення (типово <code>STK-</code>); меш з таким імʼям → кістка-кільце.</td></tr>
-<tr><td>Авто-вісь кілець</td><td>Вісь кільця визначається за геометрією кріплення.</td></tr>
-<tr><td>Допуск круглості</td><td>0.20 — наскільки меш має бути круглим, щоб вважатися кільцем. Також можна примусово: властивість <code>ring</code> = 1 / 0 на обʼєкті.</td></tr>
-<tr><td>Голова</td><td>Де ставиться голова кістки (типово — півот обʼєкта).</td></tr>
-<tr><td>Довжина × габарит, Мін / Макс</td><td>Довжина кістки = габарит × коефіцієнт, обмежена мін/макс (в одиницях сцени).</td></tr>
+<tr><td>Fasteners</td><td>Патерн імені кріплення (типово <code>STK-</code>); меш з таким імʼям → кістка-кільце.</td></tr>
+<tr><td>Auto ring axis</td><td>Вісь кільця визначається за геометрією кріплення.</td></tr>
+<tr><td>Roundness tolerance</td><td>0.20 — наскільки меш має бути круглим, щоб вважатися кільцем. Також можна примусово: властивість <code>ring</code> = 1 / 0 на обʼєкті.</td></tr>
+<tr><td>Head</td><td>Де ставиться голова кістки (типово — півот обʼєкта).</td></tr>
+<tr><td>Length × bounds, Min / Max</td><td>Довжина кістки = габарит × коефіцієнт, обмежена мін/макс (в одиницях сцени).</td></tr>
 <tr><td>Rot mode</td><td>Режим обертання кісток (типово Euler XYZ).</td></tr>
 <tr><td>Skin mode</td><td><b>Object</b> (типово, parenting до кістки) або <b>Vertex groups</b> (для експорту skeletal mesh в UE).</td></tr>
-<tr><td>Мін / Макс у см</td><td>Вимкнено за замовчуванням. Увімкни, якщо значення мін/макс задані в сантиметрах, а сцена в метрах: вони переводяться в одиниці сцени.</td></tr></table>
+<tr><td>Min/Max in cm</td><td>Вимкнено за замовчуванням. Увімкни, якщо значення мін/макс задані в сантиметрах, а сцена в метрах: вони переводяться в одиниці сцени.</td></tr></table>
 
 <div class="note">Довжина <code>RigRoot</code> тепер ≈ 0.25 × габарит моделі (раніше було фіксовано 10 одиниць, у метровій сцені кістка «стирчала» на висоту будинку).</div>
 <div class="unv">Перевірено на синтетичній збірці з руки/важелів і кріплень, не на реальній моделі STEP. Режим Object і звʼязка з STEP Pipeline (<code>exm_rig.py</code>) після зміни ще не проганялися на справжньому файлі.</div>
@@ -278,7 +280,7 @@ td:first-child{white-space:nowrap}
 <div class="shot"><div class="im"><img src="img/style-01-panel-empty.png" alt="Style порожня"></div><div class="cap"><span class="tag t-do">ДО</span>Лише Add Style.</div></div>
 <div class="shot"><div class="im"><img src="img/style-02-panel.png" alt="Style панель"></div><div class="cap"><span class="tag t-act">ДІЯ</span>Add Style → параметри Line, Thin Line, Accent Line, Ring Line Scale, Font Size, Text Padding, Arrow, Dot, Pattern; Font, Line / Text / Fill Material; <b>Apply Style</b>; <b>Selected: Style / Own</b>.</div></div></div>
 <div class="shot"><div class="im"><img src="img/style-03-changed.jpg" alt="Стиль змінено"></div><div class="cap"><span class="tag t-res">РЕЗУЛЬТАТ</span>Після зміни Line / Font Size виноска перемальована (лінія тонша, текст дрібніший) — без роботи з самим Callout.</div></div>
-<ol class="steps"><li>Додай <code>HUD_Style</code> один раз на сцену.</li><li>Зміни параметри.</li><li><b>Apply Style</b> — підключає всі HUD-елементи сцени (лічильник «Стилізованих модифікаторів»).</li><li>Для окремого елемента — <b>Own</b> (власні значення замість стилю), <b>Style</b> — назад.</li></ol>
+<ol class="steps"><li>Додай <code>HUD_Style</code> один раз на сцену.</li><li>Зміни параметри.</li><li><b>Apply Style</b> — підключає всі HUD-елементи сцени (лічильник «Styled modifiers»).</li><li>Для окремого елемента — <b>Own</b> (власні значення замість стилю), <b>Style</b> — назад.</li></ol>
 <p><b>Пресети стилю.</b> Над параметрами — випадний список і кнопки: застосувати (іконка імпорту), зберегти (+), видалити (кошик), відкрити папку. У пресет потрапляють усі параметри стилю, <b>шрифт і матеріали</b> (за іменем). Вибір у списку одразу застосовує стиль до сцени і роздає шрифт та матеріали елементам, як <b>Apply Style</b>. Якщо в сцені ще немає HUD Style, він додається сам, тож у новій сцені досить вибрати пресет. Шрифт, якого немає у файлі, підвантажується за збереженим шляхом; матеріал, якого немає, шукається в бібліотеці аддона; що не знайдено, показується в повідомленні. Видалений пресет переноситься в підпапку <code>_deleted</code>. Файли лежать у <code>scripts/presets/rost_hud_style</code> профілю Blender (або в <code>Style_Presets</code> власної папки з Preferences); на інший ПК їх можна перенести копіюванням цієї папки.</p>
 <div class="shot"><div class="im"><img src="img/style-05-presets.png" alt="HUD Style: пресети"></div><div class="cap"><span class="tag t-act">ДІЯ</span>Угорі панелі HUD Style: список пресетів і кнопки застосувати, зберегти (+), видалити, відкрити папку. Нижче параметри стилю, шрифт, матеріали, <b>Apply Style</b> і перемикач <b>Selected: Style / Own</b>.</div></div>
 <p><b>Що саме перекриває стиль.</b> У розділах <b>HUD Callout</b> і <b>HUD Style</b> під активним об'єктом є блок <b>Style</b>. Кнопки <b>Style / Own</b> вгорі вмикають або вимикають стиль для всього обʼєкта, кнопка <b>Style</b> у кожному блоці (Callout Label, Ring…) — лише для цього блока. Поки стиль увімкнено, входи, якими він керує, показані <b>сірими</b>: значення береться зі стилю (написано, з якого параметра), редагувати його в елементі не можна. Кільцева товщина (Thickness у Ring) не блокується, а множиться на <b>Ring Line Scale</b>. Шрифт і матеріали віддаються кнопкою Apply Style, тому теж сірі. Список входів читається з вузлів групи, тож він завжди збігається з тим, що реально працює. <b>Leader Gap</b> більше не залежить від стилю: це відстань, на якій лідер відходить від кільця таргета (0 = лідер торкається кільця), і вона завжди своя. У сценах, створених раніше, групи треба оновити кнопкою <b>Update HUD from Library</b>, інакше Leader Gap ще керується параметром Text Gap зі стилю (у блоці Style він буде сірим).</p>
@@ -339,7 +341,7 @@ td:first-child{white-space:nowrap}
 <tr><td>Add Thickness</td><td>Object Mode: у 3D-курсорі створює колекцію <code>Thickness_01</code>: Root, сам інструмент і ручки <code>_A</code>, <code>_B</code>, <code>_Label</code>. Вісь Z курсора = нормаль площини розміру. Жодного виділення граней.</td></tr>
 <tr><td>Diameter from Selection</td><td>Edit Mode: по виділеному колу/кільцю вершин створює діаметр.</td></tr>
 <tr><td>Angle from Selection, Outer</td><td>Edit Mode: кут по виділених ребрах; Outer — зовнішній (360° − кут).</td></tr></table>
-<div class="warn">Значення <b>Angle</b> у панелі — лише стартове (30°), поле неактивне, поки використовуються ручки. Реальний кут береться з положення ручок A і B і показується в панелі рядком «Кут з ручок A/B».</div></div></div>
+<div class="warn">Значення <b>Angle</b> у панелі — лише стартове (30°), поле неактивне, поки використовуються ручки. Реальний кут береться з положення ручок A і B і показується в панелі рядком «Angle from handles A/B».</div></div></div>
 
 <h4>Angle: кут відкриття кришки</h4>
 <ol class="steps">
@@ -378,7 +380,7 @@ td:first-child{white-space:nowrap}
 <tr><td>Center Line</td><td>Лінія між стрілками.</td></tr>
 <tr><td>Units, Show Unit, Decimals, Prefix</td><td>Metric (мм) або Imperial (дюйми), одиниця в підписі, знаки після коми, текст перед числом (наприклад <code>t = </code>).</td></tr>
 <tr><td>Use Label Point, Use Leader Point, Leader Line</td><td>Текст стає туди, де ручка <code>_Label</code>. Виноска йде від краю полиці до ручки <code>_Leader</code> (без Use Leader Point кінець виноски в середині розмірної лінії). Leader Line вимикає виноску.</td></tr>
-<tr><td>Custom Text, Text</td><td>Перемикач: вимкнено = число рахується з ручок (Units, Show Unit, Decimals, Prefix, Metric / Imperial); увімкнено = пишеш свій текст у полі Text. Символ <code>|</code> дає новий рядок, Line Spacing — міжрядковий інтервал.</td></tr>
+<tr><td>Custom Text, Text</td><td>Перемикач: вимкнено = число рахується з ручок (Units, Show Unit, Decimals, Prefix, Metric / Imperial); увімкнено = пишеш свій текст у полі Text. Символ <code>|</code> дає новий рядок (щоб отримати саму риску, пиши <code>||</code>), Line Spacing — міжрядковий інтервал.</td></tr>
 <tr><td>Shelf, Shelf Padding (мм)</td><td>Полиця під текстом, як у Callout. Padding — на скільки вона довша за текст з кожного боку (береться зі стилю HUD Style, якщо Use Style).</td></tr>
 <tr><td>Leader Style, Elbow (мм), Leader Gap (мм)</td><td>Straight — пряма виноска; Elbow — коротка горизонталь від полиці й далі пряма. Leader Gap — зазор перед кінцем виноски.</td></tr>
 <tr><td>Dimension Dashed, Extension Dashed, Leader Dashed</td><td>Пунктир окремо для розмірної (з тайлами й центральною лінією), виносних ліній і виноски. Dash (мм) і Dash Gap (мм) — довжина риски й проміжок, спільні для всіх.</td></tr>
@@ -535,12 +537,12 @@ td:first-child{white-space:nowrap}
 <h2 id="rv">6а. Reveal Passes</h2>
 <div class="what"><b class="t">Що це</b>Панель Reveal Passes (4.4) будує ефект «оболонка розчиняється у скло» для композу <b>в один клік</b>: з колекції <b>SHELL</b> робить копії, створює view layers <code>alternative</code> і <code>line</code>, ланцюжок градієнтної маски (<code>LineSurface switcher</code> → <code>Appears FX</code> → <code>GradiendMask</code>) і редаговані ноди композитора <code>RV_*</code>; на виході multilayer EXR з пасами <code>original</code>, <code>alternative</code>, <code>line</code>, <code>object_mask</code>. Працює лише з Cycles; для рендера потрібна камера в сцені.</div>
 <div class="split">
-<div class="shot"><div class="im"><img src="img/rv-01-panel-plane.png" alt="Reveal Passes, маска Plane"></div><div class="cap">Reveal Passes: SHELL / KEEP / Glass, Build / Update, блок «Лінія», «Маска» (Plane), Wireframe, Advanced.</div></div>
+<div class="shot"><div class="im"><img src="img/rv-01-panel-plane.png" alt="Reveal Passes, маска Plane"></div><div class="cap">Reveal Passes: SHELL / KEEP / Glass, Build / Update, блок «Line», «Mask» (Plane), Wireframe, Advanced.</div></div>
 <div>
 <ol class="steps">
 <li>Підготуй колекції: <b>SHELL</b> (меші, що стають склом) і <b>KEEP</b> (меші, що лишаються як є). У полі <b>Glass</b> — alternative-матеріал (порожньо = скло <code>RV_Alt_Glass</code>).</li>
 <li><b>Build / Update</b>: створює копії SHELL у <code>SHELL_alternative</code>, view layers, Empty <code>Gradient_Direction</code>, матеріали з маскою і ноди композитора. Далі панель лишається для тонкого налаштування.</li>
-<li>Блок <b>Лінія</b>: <b>Width</b> — товщина лінії межі, <b>Transition</b> — м'якість переходу, <b>Waviness</b> — хвилястість фронту. <b>Select Gradient</b> виділяє Empty, яким рухають фронт (позиція, поворот, масштаб, ключі).</li>
+<li>Блок <b>Line</b>: <b>Width</b> — товщина лінії межі, <b>Transition</b> — м'якість переходу, <b>Waviness</b> — хвилястість фронту. <b>Select Gradient</b> виділяє Empty, яким рухають фронт (позиція, поворот, масштаб, ключі).</li>
 <li>Рендер кадра (F12) або анімації (Ctrl+F12) пише EXR у теку <b>Output</b> (ім'я <code>reveal_</code>).</li></ol></div></div>
 <h4>Маска: Plane і Shapes</h4>
 <div class="split">
@@ -600,17 +602,35 @@ td:first-child{white-space:nowrap}
 <div class="note">Справжнє скло (<b>Glass</b>) для сотень вкладених деталей повільне й шумне; для таких сцен краще <b>Thin glass</b>. Рендер з Cycles у живій сцені, поки у вʼюпорті ввімкнено Rendered, може виснажити відеопам'ять: перед F12 перемкни в'юпорт у Solid.</div>
 <div class="unv">Не перевірено: Custom material на реальній сцені, Glass на повному рендері, кілька груп одночасно, Eevee, сцени з Geometry Nodes на мешах (їхні модифікатори не копіюються, у панелі буде повідомлення). Об'єкти без матеріальних слотів і не-меші пропускаються з повідомленням.</div>
 
+<h2 id="textreveal">6в. Text Reveal</h2>
+<div class="what"><b class="t">Що це</b>Geometry Nodes-асет для появи та зникнення тексту по буквах, словах, рядках або одразу весь. Аддон додає його в сцену і зберігає налаштування як <b>пресети</b>, що працюють у будь-якому проєкті.</div>
+<div class="note">Група нод <b>Text Reveal</b> входить в аддон (<code>library/TextReveal.blend</code>), нічого налаштовувати не треба. Якщо в одній з ваших бібліотек асетів (Preferences → File Paths) є своя група <b>Text Reveal</b>, спочатку береться вона.</div>
+<div class="row">
+<div class="shot"><div class="im"><img src="img/tr-01-panel.png" alt="Панель Text Reveal Presets"></div><div class="cap"><span class="tag t-do">ПАНЕЛЬ</span>Add Text Reveal, список пресетів і кнопки Apply, Save, Delete, Folder.</div></div>
+</div>
+<h3>Покроково</h3>
+<ol class="steps">
+<li>Відкрийте панель <b>Text Reveal Presets</b> і натисніть <b>Add Text Reveal</b>. Новий об'єкт з'явиться в позиції 3D-курсора.</li>
+<li>У модифікаторі введіть <b>Text</b> (<code>|</code> починає новий рядок, <code>||</code> друкує символ <code>|</code>) і задайте Font, Size, Align X, Line Spacing та Depth. <b>Back Face</b> закриває задню сторону об'ємного тексту.</li>
+<li>Налаштуйте час: <b>Start Frame</b>, <b>Unit Duration</b> (кадрів на одну одиницю) і <b>Delay</b> (кадрів між стартами сусідніх одиниць: 0 = разом). Для зникнення увімкніть <b>Use Out</b> і задайте Out Frame, Out Duration, Out Delay.</li>
+<li>Виберіть <b>Unit</b> (Character / Word / Line / All), <b>Order</b> (Forward / Reverse / Center Out / Edges In / Random) та <b>Ease</b>.</li>
+<li>Комбінуйте ефекти: <b>Fade</b>, <b>Scale</b>, <b>Grow From</b>, <b>Slide</b>, <b>Rotate</b>, <b>Bounce</b>. <b>Anchor</b> задає опорну точку; <b>Anchor Per Unit</b> переносить її на кожне слово чи рядок.</li></ol>
+<h3>Пресети</h3>
+<p>Коли активний об'єкт з Text Reveal, у панелі є список пресетів і кнопки <b>Apply</b>, <b>Save</b>, <b>Delete</b>, <b>Folder</b>. Вибір у списку одразу застосовує пресет до активного та всіх виділених об'єктів з Text Reveal. <b>Save</b> зберігає вигляд, тайминг, шрифт і матеріал; текст і Start / Out Frame — лише якщо позначити їх у діалозі. Видалені пресети переносяться в папку <code>_deleted</code>.</p>
+<p>Комплектні пресети: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
+<div class="note">Для <b>Fade</b> потрібен матеріал, що читає атрибут <code>hud_fade</code>. Стандартний <code>TextReveal_Fade</code> це вміє; якщо його немає у файлі, застосування пресета з ним створить його наново.</div>
+
 <h2 id="faq">7. Типові проблеми</h2>
 <table><tr><th>Симптом</th><th>Причина і що робити</th></tr>
 <tr><td>HUD-елемент зʼявився, але порожній</td><td>Нові елементи створюються зі Static і мають бути видимими. Якщо елемент у режимі Animated, кадр = Start Frame: перейди на кадр після нього або ввімкни Static / Preview All.</td></tr>
 <tr><td>Підпис дзеркальний</td><td>Увімкни Face Camera (або Mirror Text X/Y/Z).</td></tr>
 <tr><td>Текст виходить за межі і обрізається</td><td>Сусідня поверхня ближче до камери за площину HUD (Measure Diameter). Підніми обʼєкт по нормалі.</td></tr>
-<tr><td>Підпис Angle показує не те, що в панелі</td><td>Значення Angle у панелі — стартове; кут задають ручки A/B (він показаний рядком «Кут з ручок A/B»).</td></tr>
+<tr><td>Підпис Angle показує не те, що в панелі</td><td>Значення Angle у панелі — стартове; кут задають ручки A/B (він показаний рядком «Angle from handles A/B»).</td></tr>
 <tr><td>Ручка Label діаметра не рухає підпис</td><td>Стиль Across / Text Center лише повертає лінію. Постав стиль Leader (Add Handles робить це сам).</td></tr>
 <tr><td>Рендер чорний після Gradient Mask</td><td>Натисни Surface Mode (повертає звичайну подачу); Load &amp; Apply тепер підключає композитор сам.</td></tr>
 <tr><td>Proximity Alpha: усе прозоре / нічого не видно</td><td>Підлаштуй Falloff Start / End у модифікаторі під розмір сцени.</td></tr>
-<tr><td>Кнопки Add HUD пишуть «Не знайдено бібліотеку»</td><td>Перевір <b>HUD Library</b> у Preferences аддона.</td></tr>
-<tr><td>STEP Pipeline: «Звіт» падає (KeyError Lmax_mm)</td><td>Стара версія аддона. Постав версію з репозиторію.</td></tr>
+<tr><td>Кнопки Add HUD пишуть «Library not found»</td><td>Перевір <b>HUD Library</b> у Preferences аддона.</td></tr>
+<tr><td>STEP Pipeline: «Report» падає (KeyError Lmax_mm)</td><td>Стара версія аддона. Постав версію з репозиторію.</td></tr>
 <tr><td>Символ «·» не відображається в підписі</td><td>У Bfont Regular і Artifakt Element Thin він є; перевір, який шрифт стоїть у HUD Style → Font.</td></tr>
 <tr><td>Кнопка Run не працює / скрипт не знайдено</td><td>STEP Pipeline очікує <code>…\AssetsLibrary\EXM_Pipeline</code> і аддон CADder; без них панель порожня.</td></tr></table>
 

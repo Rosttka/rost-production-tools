@@ -34,13 +34,17 @@ rost_production_tools/        add-on package (zip this folder)
     PT_NodeGroups_and_Mats.blend
     fx_data.blend
     GN_Proximity_Mask.blend
-docs/                         guide (GitHub Pages)
-  guide.html
+docs/                         guides (GitHub Pages)
+  guide.html                  Ukrainian
+  guide_en.html               English
   img/
 ```
 
 ## Guide
 
-Step-by-step guide with screenshots (Ukrainian): https://rosttka.github.io/rost-production-tools/guide.html
+Step-by-step guide with screenshots:
 
-The **?** button in the Production Tools header opens the same page.
+- English: https://rosttka.github.io/rost-production-tools/guide_en.html
+- Українська: https://rosttka.github.io/rost-production-tools/guide.html
+
+The **?** button in the Production Tools header opens the English guide. The add-on interface is in English; the screenshots in the guides may still show the earlier labels until they are retaken.
