@@ -5,3 +5,8 @@ __pycache__/
 rost_production_tools_4.3.0.zip
 .DS_Store
 *.blend1
+# private: EXM STEP Pipeline
+rost_production_tools/library/EXM_Pipeline/
+# private full package (contains EXM pipeline)
+RostTools_full_private*.zip
+_backup_pre_*/

@@ -3593,7 +3593,99 @@ def _hud_autopanel_unregister():
             delattr(bpy.types.WindowManager, "rost_open_" + k)
 
 
+# ---------------------------------------------------------------------------
+# Fast Preview: hide HUD boolean cuts in the viewport only (render untouched)
+# ---------------------------------------------------------------------------
+FP_KEY = "hud_fast_preview"
+
+
+def _fp_has_boolean(tree, seen=None):
+    seen = set() if seen is None else seen
+    if tree is None or tree.name in seen:
+        return False
+    seen.add(tree.name)
+    for n in tree.nodes:
+        if n.bl_idname == 'GeometryNodeMeshBoolean':
+            return True
+        if n.bl_idname == 'GeometryNodeGroup' and _fp_has_boolean(n.node_tree, seen):
+            return True
+    return False
+
+
+def _fp_driver(ob, m):
+    ad = ob.animation_data
+    if ad is None:
+        return None
+    path = 'modifiers["%s"].show_viewport' % bpy.utils.escape_identifier(m.name)
+    return ad.drivers.find(path)
+
+
+class HUD_OT_fast_preview(bpy.types.Operator):
+    bl_idname = "hud.fast_preview"
+    bl_label = "Fast Preview"
+    bl_description = ("Switch the HUD boolean cuts off in the viewport so animation plays back. "
+                      "Final render is not affected")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        sc = context.scene
+        on = not sc.get(FP_KEY, False)
+        count = 0
+        for ob in sc.objects:
+            if on:
+                done = []
+                for m in ob.modifiers:
+                    if m.type != 'NODES' or not _fp_has_boolean(m.node_group):
+                        continue
+                    drv = _fp_driver(ob, m)
+                    if drv is None and not m.show_viewport:
+                        continue
+                    if drv is not None:
+                        drv.mute = True
+                    m.show_viewport = False
+                    done.append(m.name)
+                if done:
+                    ob[FP_KEY] = "\n".join(done)
+                    count += len(done)
+            else:
+                # the per-object mark can be lost on Library Overrides after reload:
+                # a muted viewport driver on a boolean modifier is enough to restore it
+                saved = ob[FP_KEY].split("\n") if FP_KEY in ob else []
+                touched = False
+                for m in ob.modifiers:
+                    if m.type != 'NODES' or not _fp_has_boolean(m.node_group):
+                        continue
+                    drv = _fp_driver(ob, m)
+                    if m.name not in saved and not (drv is not None and drv.mute):
+                        continue
+                    m.show_viewport = True
+                    if drv is not None:
+                        drv.mute = False
+                    count += 1
+                    touched = True
+                if FP_KEY in ob:
+                    del ob[FP_KEY]
+                if touched:
+                    ob.update_tag()
+        if on and not count:
+            self.report({'WARNING'}, "No boolean cuts found in this scene")
+            return {'CANCELLED'}
+        sc[FP_KEY] = on
+        sc.frame_set(sc.frame_current)
+        self.report({'INFO'}, "Fast Preview %s: %d cut(s)" % ("ON" if on else "OFF", count))
+        return {'FINISHED'}
+
+
+def _fp_row(layout, context):
+    on = bool(context.scene.get(FP_KEY, False))
+    r = layout.row()
+    r.scale_y = 1.3
+    r.operator("hud.fast_preview", text="Fast Preview ON  ·  cuts hidden" if on else "Fast Preview (no boolean)",
+               icon='PAUSE' if on else 'PLAY', depress=on)
+
+
 hud_classes = (
+    HUD_OT_fast_preview,
     RossToolsPreferences,
     HUD_OT_add_callout,
     HUD_OT_cutout_add,
@@ -4688,7 +4780,14 @@ def sec_wire_builtin(sec):
         nt.nodes.clear()
         em = nt.nodes.new("ShaderNodeEmission")
         o = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(em.outputs[0], o.inputs[0])
+        # HUD never casts shadows: transparent for shadow rays
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mx = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lp.outputs["Is Shadow Ray"], mx.inputs[0])
+        nt.links.new(em.outputs[0], mx.inputs[1])
+        nt.links.new(tr.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], o.inputs[0])
     m = sec_mod(sec)
     ids = _hud_ids(m.node_group)
     nt = mat.node_tree
@@ -4820,7 +4919,7 @@ def sec_refresh(sec):
 
 def _sec_targets(context, sec):
     return [o for o in context.selected_objects
-            if o != sec and not sec_is_section(o) and not hud_is_callout(o)
+            if o != sec and not sec_is_section(o) and not hud_is_callout(o) and "cutline_part" not in o.keys()
             and o.type in {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META', 'CURVES'}]
 
 
@@ -4928,6 +5027,8 @@ class HUD_OT_section_apply(bpy.types.Operator):
         sec_apply_slots(sec)
         sec_sync_wire_material(sec)
         sec.update_tag(refresh={'OBJECT'})
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"{sec.name}: materials: {nm}, wireframes: {nw}")
         return {'FINISHED'}
 
@@ -4955,6 +5056,8 @@ class HUD_OT_section_remove(bpy.types.Operator):
         for o in objs:
             sec_cap_remove(o, sec)
             sec_unmark_if_free(o)
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"{sec.name}: removed from materials: {nm}, wireframes: {nw}")
         return {'FINISHED'}
 
@@ -4971,6 +5074,8 @@ class HUD_OT_section_refresh(bpy.types.Operator):
 
     def execute(self, context):
         nm, nw = sec_refresh(sec_get(context))
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"Updated: materials: {nm}, wireframes: {nw}")
         return {'FINISHED'}
 
@@ -4988,6 +5093,7 @@ class OBJECT_PT_RossSectionPanel(bpy.types.Panel):
 
     def draw(self, context):
         L = self.layout
+        _fp_row(L, context)
         sc = context.scene
         sec = sec_get(context)
         r = L.row()
@@ -5040,6 +5146,8 @@ class OBJECT_PT_RossSectionPanel(bpy.types.Panel):
             head, body = box.panel("sec_edge", default_closed=True)
             head.label(text="CUT EDGE  ·  cut border", icon='SNAP_EDGE')
             if body is not None:
+                from . import cut_line as _cl
+                _cl.draw(body, context, sec)
                 _props(body, (("Edge Width (mm)", "Width (mm)"), ("Edge Glow (mm)", "Blur (mm)")))
                 if not _switch(body, "Edge Use Material", "Edge Material"):
                     _props(body, (("Edge Color", "Color"), ("Edge Strength", "Strength")))
@@ -5581,7 +5689,7 @@ STY_ATTR_INPUT = {
     "hud_line": "Line (mm)", "hud_thin": "Thin Line (mm)", "hud_accent": "Accent Line (mm)",
     "hud_ring_scale": "Ring Line Scale", "hud_text": "Font Size (mm)", "hud_gap": "Text Gap (mm)",
     "hud_pad": "Text Padding (mm)", "hud_arrow_l": "Arrow Length (mm)", "hud_arrow_w": "Arrow Width (mm)",
-    "hud_dot": "Dot Size (mm)", "hud_pattern": "Pattern Size (mm)",
+    "hud_dot": "Dot Size (mm)", "hud_pattern": "Pattern Size (mm)", "hud_reflect": "Reflection",
 }
 # inputs that are NOT taken from the style (always their own) but are handy to have at hand
 STY_ALWAYS_OWN = ("Leader Gap (mm)",)
@@ -5781,7 +5889,7 @@ class OBJECT_PT_RossStylePanel(bpy.types.Panel):
         col = L.column(align=True)
         for nm in ("Line (mm)", "Thin Line (mm)", "Accent Line (mm)", "Ring Line Scale",
                    "Font Size (mm)", "Text Gap (mm)", "Text Padding (mm)",
-                   "Arrow Length (mm)", "Arrow Width (mm)", "Dot Size (mm)", "Pattern Size (mm)"):
+                   "Arrow Length (mm)", "Arrow Width (mm)", "Dot Size (mm)", "Pattern Size (mm)", "Reflection"):
             s = _hud_sock(sm, ids.get(nm))
             if s is not None:
                 col.prop(s, "value", text=nm)
@@ -6663,7 +6771,7 @@ def vc_targets(context, cut):
     return [o for o in context.selected_objects
             if o != cut and not vc_is_cutter(o) and not sec_is_section(o) and not hud_is_callout(o)
             and o != _hud_get(sec_mod(cut), _hud_ids(sec_mod(cut).node_group).get("Custom Object"))
-            and o.type == 'MESH']
+            and o.type == 'MESH' and "cutline_part" not in o.keys()]
 
 
 class HUD_OT_vc_add(bpy.types.Operator):
@@ -6731,6 +6839,8 @@ class HUD_OT_vc_apply(bpy.types.Operator):
         vc_sync(cut)
         sec_apply_slots(cut)
         cut.update_tag(refresh={'OBJECT'})
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"{cut.name}: materials: {nm}, parts: {npart}")
         return {'FINISHED'}
 
@@ -6755,6 +6865,8 @@ class HUD_OT_vc_remove(bpy.types.Operator):
             mats = set(bpy.data.materials)
         nm = sum(sec_remove_nodes(mt, cut) for mt in mats)
         npart = sum(vc_part_remove(o, cut) for o in objs)
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"{cut.name}: removed from materials: {nm}, parts: {npart}")
         return {'FINISHED'}
 
@@ -6771,6 +6883,8 @@ class HUD_OT_vc_refresh(bpy.types.Operator):
 
     def execute(self, context):
         nm, npart = vc_refresh(vc_get(context))
+        from . import cut_line as _cl
+        _cl.sync_all(context.scene)
         self.report({'INFO'}, f"Updated: materials: {nm}, parts: {npart}")
         return {'FINISHED'}
 
@@ -6859,6 +6973,7 @@ class OBJECT_PT_RossVolumeCutPanel(bpy.types.Panel):
 
     def draw(self, context):
         L = self.layout
+        _fp_row(L, context)
         sc = context.scene
         cut = vc_get(context)
         r = L.row(align=True)
@@ -6939,6 +7054,8 @@ class OBJECT_PT_RossVolumeCutPanel(bpy.types.Panel):
             head, body = box.panel("vc_edge", default_closed=True)
             head.label(text="CUT EDGE  ·  cut border", icon='SNAP_EDGE')
             if body is not None:
+                from . import cut_line as _cl
+                _cl.draw(body, context, cut)
                 _props(body, (("Edge Width (mm)", "Width (mm)"), ("Edge Glow (mm)", "Blur (mm)")))
                 if not _switch(body, "Edge Use Material", "Edge Material"):
                     _props(body, (("Edge Color", "Color"), ("Edge Strength", "Strength")))
@@ -6971,6 +7088,8 @@ vc_classes = (HUD_OT_vc_add, HUD_OT_vc_apply, HUD_OT_vc_remove, HUD_OT_vc_refres
 
 
 def vc_register():
+    from . import cut_line as _cl
+    _cl.register()
     for cls in vc_classes:
         bpy.utils.register_class(cls)
     bpy.types.Scene.hud_volcut = bpy.props.PointerProperty(
@@ -6978,6 +7097,8 @@ def vc_register():
 
 
 def vc_unregister():
+    from . import cut_line as _cl
+    _cl.unregister()
     if hasattr(bpy.types.Scene, "hud_volcut"):
         del bpy.types.Scene.hud_volcut
     for cls in reversed(vc_classes):
@@ -8196,6 +8317,8 @@ def register():
     _gr.register()
     from . import text_reveal as _tr
     _tr.register()
+    from . import wet_weather as _ww
+    _ww.register()
     bpy.utils.register_class(CADRIG_Settings)
     bpy.types.Scene.cadrig_settings = bpy.props.PointerProperty(type=CADRIG_Settings)
     bpy.types.Scene.fx_original_bg_strength = bpy.props.FloatProperty(name="Original BG Strength", default=1.0)
@@ -8225,6 +8348,8 @@ def unregister():
         _RP_EMBEDDED[0] = False
     exm_unregister()
     from . import text_reveal as _tr
+    from . import wet_weather as _ww
+    _ww.unregister()
     _tr.unregister()
     from . import glass_reveal as _gr
     _gr.unregister()

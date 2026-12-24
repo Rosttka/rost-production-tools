@@ -147,7 +147,33 @@ def _make_fade_material():
     nt.links.new(cl.outputs[0], mx.inputs[0])
     nt.links.new(em.outputs[0], mx.inputs[1])
     nt.links.new(tr.outputs[0], mx.inputs[2])
-    nt.links.new(mx.outputs[0], out.inputs[0])
+    # HUD rules: no shadows; reflections dimmed by the Reflection input (attribute hud_dull)
+    lp = nt.nodes.new('ShaderNodeLightPath')
+    lp.location = (120, 450)
+    du = nt.nodes.new('ShaderNodeAttribute')
+    du.attribute_type = 'GEOMETRY'
+    du.attribute_name = 'hud_dull'
+    du.location = (120, 100)
+    m1 = nt.nodes.new('ShaderNodeMath')
+    m1.operation = 'MULTIPLY'
+    m2 = nt.nodes.new('ShaderNodeMath')
+    m2.operation = 'MULTIPLY'
+    mm = nt.nodes.new('ShaderNodeMath')
+    mm.operation = 'MAXIMUM'
+    t2 = nt.nodes.new('ShaderNodeBsdfTransparent')
+    m3 = nt.nodes.new('ShaderNodeMixShader')
+    m3.name = 'HUD_shadow_mix'
+    nt.links.new(lp.outputs['Is Glossy Ray'], m1.inputs[0])
+    nt.links.new(lp.outputs['Is Reflection Ray'], m1.inputs[1])
+    nt.links.new(m1.outputs[0], m2.inputs[0])
+    nt.links.new(du.outputs['Fac'], m2.inputs[1])
+    nt.links.new(m2.outputs[0], mm.inputs[0])
+    nt.links.new(lp.outputs['Is Shadow Ray'], mm.inputs[1])
+    nt.links.new(mm.outputs[0], m3.inputs[0])
+    nt.links.new(mx.outputs[0], m3.inputs[1])
+    nt.links.new(t2.outputs[0], m3.inputs[2])
+    out.location = (900, 0)
+    nt.links.new(m3.outputs[0], out.inputs[0])
     try:
         m.surface_render_method = 'DITHERED'
     except Exception:
@@ -443,6 +469,9 @@ class ROSTTR_PT_panel(bpy.types.Panel):
             r.operator("rost_tr.preset_folder", text="", icon='FILE_FOLDER')
             return
         L.label(text="Modifier: " + md.name, icon='MODIFIER')
+        for s in md.node_group.interface.items_tree:
+            if s.item_type == 'SOCKET' and s.in_out == 'INPUT' and s.name == "Reflection":
+                L.prop(getattr(md.properties.inputs, s.identifier), "value", text="Reflection", slider=True)
         r = L.row(align=True)
         r.prop(context.scene, "rost_tr_preset", text="", icon='PRESET')
         for idn, ic in (("rost_tr.preset_apply", 'IMPORT'), ("rost_tr.preset_save", 'ADD'),

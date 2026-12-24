@@ -115,7 +115,7 @@ td:first-child{white-space:nowrap}
 
 <div class="what"><b class="t">Installation</b>
 The addon is the package <code>rost_production_tools_4.4.0.zip</code> (modules + the <code>library/</code> folder with the HUD, light and Reveal libraries). Blender → Preferences → Add-ons → Install from Disk → pick the zip → enable it. The panels live in the N-panel of the 3D viewport, tab <b>Rost Tools</b>. The <b>"?"</b> button in the Production Tools header opens this guide.<br>
-The addon Preferences contain these paths: <b>HUD Library</b> (by default <code>library/</code> inside the package), <b>Preset Folder</b> (your own Section / Volume Cut / Callout presets; the standard folder is <code>scripts/presets/rost_hud_*</code> in the Blender profile), <b>Pipeline Folder</b> (the STEP Pipeline scripts).<br>
+The addon Preferences contain these paths: <b>HUD Library</b> (by default <code>library/</code> inside the package), <b>Preset Folder</b> (your own Section / Volume Cut / Callout presets; the standard folder is <code>scripts/presets/rost_hud_*</code> in the Blender profile), <b>Pipeline Folder</b> (the STEP Pipeline scripts; empty = <code>library/EXM_Pipeline</code> inside the addon).<br>
 Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD Style · HUD FUI · Rost Light Rig · STEP Pipeline. All are collapsed by default. The render engine for all tools is <b>Cycles</b>.</div>
 <div class="note"><b>Library Override.</b> If the materials come from a linked library (Library Override), the HUD tools localise them into <code>.local</code> copies; the <b>Sync Local Materials</b> button (Production Tools) updates such copies after the original changes.</div>
 
@@ -123,7 +123,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <div class="note">All HUD elements are animated: <b>Start Frame</b> is set to the frame on which you pressed Add. On the start frame itself the element is still empty — look at the frames after it, or turn on <b>Preview Full</b> / <b>Preview All</b>.</div>
 
 <h2 id="step">1. STEP Pipeline</h2>
-<div class="what"><b class="t">What it is</b>A panel that wraps the pipeline scripts (<code>G:\My Drive\WORK\Blender\AssetsLibrary\EXM_Pipeline</code>) and the CADder addon: import STEP → tessellation → materials (RAL paint) → rig of doors and gas lifts → report. The panel calculates nothing itself: without that folder and CADder it does not work.</div>
+<div class="what"><b class="t">What it is</b>A panel that wraps the pipeline scripts (<code>library/EXM_Pipeline</code> inside the addon; a private part, not in the public download) and the CADder addon: import STEP → tessellation → materials (RAL paint) → rig of doors and gas lifts → report. The panel calculates nothing itself: without that folder and CADder it does not work.</div>
 
 <h3>Step by step</h3>
 <div class="split">
@@ -275,6 +275,15 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 
 <div class="shot"><div class="im"><img src="img/hud-01-collapsible.png" alt="HUD Tools: collapsible panels"></div><div class="cap"><span class="tag t-do">BEFORE</span>All HUD panels are gathered into one <b>HUD Tools</b> panel as collapsible subpanels: Callout, Measure, Section, Volume Cut, Style, FUI. Expand only the one you are working with; the state is remembered.</div></div>
 
+<h4>Common to all HUD elements</h4>
+<ul>
+<li><b>No shadows.</b> HUD lines, fills and texts cast no shadows on the model.</li>
+<li><b>Reflection</b> (0…1, default 0.3) — how strongly an element shows up in glass and glossy surfaces. Available in Callout (Label, Ring), Thickness and HUD Style; for titles it is in the Text Reveal presets panel. FUI, Measure (except Thickness) and Section have no such slider. Reflections belong to the layers with the model, so re-render those after changing it.</li>
+<li><b>Flicker</b> is 0 by default. Raise it by hand when you want the flickering.</li>
+<li><b>Fast Preview (no boolean)</b> — a button in the Section and Volume Cut panels. It switches the booleans off in the viewport only, so a camera animation can be played back on heavy models; while it is on, the viewport does not show the cut part the way the render does. Press it again to restore everything. The final render is not affected.</li>
+</ul>
+<p>Existing scenes keep their own copies of the node groups: the new defaults and Reflection appear after <b>Update HUD from Library</b>.</p>
+
 <h3 id="style">HUD Style</h3>
 <div class="what"><b class="t">What it is</b>One <code>HUD_Style</code> object with shared parameters: line thickness, font size, paddings, materials. All HUD elements "connected to the style" change together.</div>
 <div class="split">
@@ -414,7 +423,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <table><tr><th>Group</th><th>Parameters</th></tr>
 <tr><td>GHOST</td><td>Rim (outline), Rim Strength, Body (material), Color, Opacity, Roughness, Transmission, IOR, Keep Part Material; the Panel / Material switch — your own material.</td></tr>
 <tr><td>GHOST WIRE</td><td>Opacity, Thickness (mm), Edge Angle; Color / Strength or your own material.</td></tr>
-<tr><td>CUT EDGE</td><td>Width (mm), Blur (mm); Color / Strength.</td></tr>
+<tr><td>CUT EDGE</td><td><a href="#cutline">Border to separate layer</a>; Width (mm), Blur (mm); Color / Strength.</td></tr>
 <tr><td>CUT FILL</td><td>Real cap (mesh) — a real cap made of geometry (Fill Curve, cap version 3) and Close gaps; Mix Part Material, Strength, Color A/B, Stripes, Stripe Width, Stripe Angle.</td></tr></table>
 <div class="note">All four groups in the panel are collapsed sections; open them with a click. The default reads well; touch it when you need a different colour or stripe thickness.</div>
 <div class="unv">The GHOST / GHOST WIRE / CUT EDGE / CUT FILL parameters are described from the panel code; I did not change them in the work. Real cap and Close gaps were not run. The section was checked on solid (closed) meshes — with open meshes the result was not checked.</div>
@@ -436,6 +445,17 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 </div>
 <div class="note">The fill hatching at a fine step produces moiré when moving/zooming. Increase <b>Stripe Width</b> in CUT FILL.</div>
 <div class="unv">Box, Cylinder and Custom were not run; neither were Real cap / Close gaps.</div>
+
+<h4 id="cutline">Cut border on a separate layer (txt)</h4>
+<p>The border (cut outline) of Section and Volume Cut can be removed from the model layer and rendered together with the titles. Its look is set by the same CUT EDGE parameters: Width, Blur, Color, Strength or your own material.</p>
+<ol class="steps">
+<li>The scene needs a view layer named <code>txt</code>.</li>
+<li>Open the <b>CUT EDGE</b> group of the cutter or Section → <b>Border to separate layer</b>.</li>
+<li>The border is now visible only on the <code>txt</code> and <code>all</code> layers; other layers (and their viewport) do not show it.</li>
+<li>Parts added or removed with <b>Add to Selected</b> / ✕ are updated automatically. After changing materials or duplicating parts by hand, press <b>Update parts</b>.</li>
+<li><b>Back to all layers</b> restores the previous state.</li></ol>
+<div class="note">How it works: every part with a border gets a light overlay copy <code>CutLine · …</code> (collection <code>HUD_CutLine</code>), transparent everywhere except the border. The overlay follows the part's motion. For heavy parts it costs extra memory at render time. In the composite put the <code>txt</code> layer on top with a normal Alpha Over. The colour is a little purer than before, because the surface lighting is no longer added under the line.</div>
+<div class="unv">Verified with test renders: a sphere cutter and a Section plane, several cuts on one part, a custom border material, Blur. Not verified: a Custom cutter, motion blur on moving parts, extra render time on heavy scenes. A border hidden behind the part itself (for example on inner walls) may show through on the <code>txt</code> layer.</div>
 
 <h3 id="fui">HUD FUI</h3>
 <div class="what"><b class="t">What it is</b>Decorative interface elements: a scale with ticks, corner brackets, a counter, bars/sliders.</div>
@@ -623,6 +643,25 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <p>Built-in presets: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
 <div class="note"><b>Fade</b> needs a material that reads the <code>hud_fade</code> attribute. The default <code>TextReveal_Fade</code> does; if it is missing, applying a preset that uses it rebuilds it.</div>
 
+<h2 id="wetweather">6d. Wet Weather</h2>
+<p>Rain on any model: drops hit the surface, stick, merge and run down, hang and drip from edges; a mist of tiny drops bounces above the surface; optionally, puddles grow where you paint them. Panel: <b>Rost Tools → Wet Weather</b>. Works on any shape (tested on a sphere, cylinder, bevelled box and torus).</p>
+<ol><li>The scene needs the shot camera. In Object Mode select <b>the whole model</b> (all parts).</li>
+<li>Press <b>Make it Rain</b>. The tool finds every face the rain reaches: it skips faces hidden under other parts and (<b>Only what the camera sees</b>) everything outside the frame during the shot.</li>
+<li>Tune the rain with the sliders below. After changing <b>Rain angle</b> / <b>Direction</b> or moving the camera, press the refresh button next to Make it Rain.</li>
+<li>Puddles (optional): <b>Add Puddles</b> creates a grid over the largest flat top and switches to Weight Paint. Paint white where puddles should be, <b>away from edges</b>, then <b>Done Painting</b>.</li>
+<li><b>Bake All</b>, then save. The cache is packed into the .blend, so rendering (on another computer or a farm) does not need the add-on.</li></ol>
+<ul><li><b>Rain starts at frame</b> — when the rain begins (e.g. after the doors close).</li>
+<li><b>Rain angle</b> — tilt from vertical; <b>Direction</b> — 0 = rain flies away from the camera, + = to the right. Rain flying away from the camera hits the faces that face the viewer.</li>
+<li><b>Top density</b> — drops per frame per m² (seen from above); <b>Wall density</b> — extra rain on walls facing the rain.</li>
+<li><b>Drop size (top / walls)</b> and <b>Runs from size (top / walls)</b>: a drop larger than the threshold runs down. For streams that form by merging, keep the size below the threshold (the panel warns).</li>
+<li><b>Merge reach</b>, <b>Hanging drops</b>, <b>Trail drops</b>, <b>Crowns</b>.</li>
+<li><b>Splash mist</b>: Amount, Density, Height — fine mist above the top faces, ramping in when the rain starts.</li>
+<li><b>Puddles</b>: Growth — how fast they grow; Keep to mask — how strongly a puddle stays inside the mask.</li>
+<li>After any change to rain or puddles: <b>Delete Bake</b> → <b>Bake All</b> (the panel shows “Settings changed”).</li>
+<li><b>Remove Wet Weather</b> deletes everything; the model is not changed.</li></ul>
+<div class="note">Motion blur: turn <b>Deformation</b> off on puddles and mist (Object Properties → Motion Blur); it can stay on for the drops. If drops behind glass render black, raise Render → Light Paths → <b>Total</b> (e.g. to 16): it caps all other bounces.</div>
+<p>Limits: puddles only on a flat horizontal top, without overflow over the edge; faces with flipped normals are not seen by the rain.</p>
+
 <h2 id="faq">7. Common problems</h2>
 <table><tr><th>Symptom</th><th>Cause and what to do</th></tr>
 <tr><td>A HUD element appeared but is empty</td><td>New elements are created as Static and must be visible. If the element is in Animated mode, the frame = Start Frame: go to a frame after it or turn on Static / Preview All.</td></tr>
@@ -632,10 +671,12 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>The diameter Label handle does not move the label</td><td>The Across / Text Center style only rotates the line. Set the Leader style (Add Handles does it by itself).</td></tr>
 <tr><td>The render is black after Gradient Mask</td><td>Press Surface Mode (brings back the regular output); Load &amp; Apply now connects the compositor by itself.</td></tr>
 <tr><td>Proximity Alpha: everything is transparent / nothing is visible</td><td>Adjust Falloff Start / End in the modifier to the scene size.</td></tr>
+<tr><td>The cut border disappeared in the viewport or on the model layer</td><td>The separate layer for the border is on: it exists only on <code>txt</code> and <code>all</code>. To undo: CUT EDGE → <b>Back to all layers</b>.</td></tr>
+<tr><td>"Add a view layer named 'txt' first"</td><td>Create a view layer named <code>txt</code> and press the button again.</td></tr>
 <tr><td>The Add HUD buttons say "Library not found"</td><td>Check <b>HUD Library</b> in the addon Preferences.</td></tr>
 <tr><td>STEP Pipeline: "Report" crashes (KeyError Lmax_mm)</td><td>An old version of the addon. Install the version from the repository.</td></tr>
 <tr><td>The "·" symbol is not shown in the label</td><td>Bfont Regular and Artifakt Element Thin have it; check which font is set in HUD Style → Font.</td></tr>
-<tr><td>The Run button does not work / the script is not found</td><td>STEP Pipeline expects <code>…\AssetsLibrary\EXM_Pipeline</code> and the CADder addon; without them the panel is empty.</td></tr></table>
+<tr><td>The Run button does not work / the script is not found</td><td>STEP Pipeline expects <code>library/EXM_Pipeline</code> inside the addon (or the folder set in Preferences) and the CADder addon; without them the panel is empty.</td></tr></table>
 
 <h2 id="unv">What could not be verified</h2>
 <ul>

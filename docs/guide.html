@@ -123,7 +123,7 @@ td:first-child{white-space:nowrap}
 <div class="note">Усі HUD-елементи анімовані: <b>Start Frame</b> ставиться на кадр, на якому ти натиснув Add. На самому стартовому кадрі елемент ще порожній — переглядай на кадрах після нього або вмикай <b>Preview Full</b> / <b>Preview All</b>.</div>
 
 <h2 id="step">1. STEP Pipeline</h2>
-<div class="what"><b class="t">Що це</b>Панель-обгортка над скриптами пайплайна (<code>G:\My Drive\WORK\Blender\AssetsLibrary\EXM_Pipeline</code>) і аддоном CADder: імпорт STEP → тесселяція → матеріали (RAL-фарба) → риг дверей і газліфтів → звіт. Сама панель нічого не рахує: без цієї папки і CADder вона не працює.</div>
+<div class="what"><b class="t">Що це</b>Панель-обгортка над скриптами пайплайна (<code>library\EXM_Pipeline</code> всередині аддона; приватна частина, у публічне завантаження не входить) і аддоном CADder: імпорт STEP → тесселяція → матеріали (RAL-фарба) → риг дверей і газліфтів → звіт. Сама панель нічого не рахує: без цієї папки і CADder вона не працює.</div>
 
 <h3>Крок за кроком</h3>
 <div class="split">
@@ -274,6 +274,15 @@ td:first-child{white-space:nowrap}
 
 <div class="shot"><div class="im"><img src="img/hud-01-collapsible.png" alt="HUD Tools: згортувані панелі"></div><div class="cap"><span class="tag t-do">ДО</span>Усі HUD-панелі зібрані в одну панель <b>HUD Tools</b> як згортувані підпанелі: Callout, Measure, Section, Volume Cut, Style, FUI. Розгортай лише ту, з якою працюєш; стан запамʼятовується.</div></div>
 
+<h4>Спільне для всіх HUD-елементів</h4>
+<ul>
+<li><b>Без тіней.</b> HUD-лінії, заливки й тексти не кидають тіней на модель.</li>
+<li><b>Reflection</b> (0…1, за замовчуванням 0.3) — наскільки сильно елемент відбивається у склі та глянцевих поверхнях. Є в Callout (Label, Ring), Thickness і HUD Style; для титрів — у панелі пресетів Text Reveal. У FUI, Measure (крім Thickness) і Section такого повзунка немає. Відбиття видно в шарах з моделлю, тож після зміни перерендери саме їх.</li>
+<li><b>Flicker</b> за замовчуванням 0. Якщо мерехтіння потрібне, підніми його вручну.</li>
+<li><b>Fast Preview (no boolean)</b> — кнопка в панелях Section і Volume Cut. Вимикає булеани лише у вьюпорті, щоб анімацію камери можна було програвати на важких моделях; поки режим увімкнений, вирізаної деталі у вьюпорті не видно так, як на рендері. Повторне натискання повертає все. Фінальний рендер не змінюється.</li>
+</ul>
+<p>У вже наявних сценах лежать власні копії node-груп: нові значення за замовчуванням і Reflection зʼявляться після <b>Update HUD from Library</b>.</p>
+
 <h3 id="style">HUD Style</h3>
 <div class="what"><b class="t">Що це</b>Один обʼєкт <code>HUD_Style</code> зі спільними параметрами: товщина ліній, розмір шрифту, відступи, матеріали. Усі HUD-елементи, що «підключені до стилю», змінюються разом.</div>
 <div class="split">
@@ -411,7 +420,7 @@ td:first-child{white-space:nowrap}
 <table><tr><th>Група</th><th>Параметри</th></tr>
 <tr><td>GHOST</td><td>Rim (контур), Rim Strength, Body (матеріал), Color, Opacity, Roughness, Transmission, IOR, Keep Part Material; перемикач Panel / Material — свій матеріал.</td></tr>
 <tr><td>GHOST WIRE</td><td>Opacity, Thickness (mm), Edge Angle; Color / Strength або свій матеріал.</td></tr>
-<tr><td>CUT EDGE</td><td>Width (mm), Blur (mm); Color / Strength.</td></tr>
+<tr><td>CUT EDGE</td><td><a href="#cutline">Border to separate layer</a>; Width (mm), Blur (mm); Color / Strength.</td></tr>
 <tr><td>CUT FILL</td><td>Real cap (mesh) — реальна кришка з геометрії (Fill Curve, версія кришки 3) і Close gaps; Mix Part Material, Strength, Color A/B, Stripes, Stripe Width, Stripe Angle.</td></tr></table>
 <div class="note">Усі четири групи в панелі — згорнуті секції; відкривай їх по клику. Дефолт добре читається, чіпай, коли потрібен інший колір або товщина штрихів.</div>
 <div class="unv">Параметри GHOST / GHOST WIRE / CUT EDGE / CUT FILL описані за кодом панелі, в роботі я їх не міняв. Real cap і Close gaps не запускались. Розріз перевірений на цільних (замкнених) мешах — з відкритими сітками результат не перевірявся.</div>
@@ -433,6 +442,17 @@ td:first-child{white-space:nowrap}
 </div>
 <div class="note">Штриховка заливки на дрібному кроці при русі/стиску дає муар. Збільш <b>Stripe Width</b> у CUT FILL.</div>
 <div class="unv">Box, Cylinder і Custom не запускались; Real cap / Close gaps також.</div>
+
+<h4 id="cutline">Бордер розрізу на окремому шарі (txt)</h4>
+<p>Бордер (контур зрізу) у Section і Volume Cut можна прибрати з шару з моделлю й рендерити разом з титрами. Вигляд задають ті самі параметри CUT EDGE: Width, Blur, Color, Strength або свій матеріал.</p>
+<ol class="steps">
+<li>У сцені має бути view layer з назвою <code>txt</code>.</li>
+<li>Відкрий групу <b>CUT EDGE</b> потрібного різака або Section → <b>Border to separate layer</b>.</li>
+<li>Бордер тепер видно лише на шарах <code>txt</code> і <code>all</code>; на інших (і у вьюпорті цих шарів) його немає.</li>
+<li>Деталі, додані чи прибрані через <b>Add to Selected</b> / ✕, оновлюються самі. Якщо міняв матеріали або копіював деталі вручну, натисни <b>Update parts</b>.</li>
+<li><b>Back to all layers</b> повертає все як було.</li></ol>
+<div class="note">Як це працює: для кожної деталі з бордером створюється легка копія-накладка <code>CutLine · …</code> (колекція <code>HUD_CutLine</code>), прозора всюди, крім бордера. Накладка повторює рух деталі. Для важких деталей це додаткова памʼять під час рендера. У композиті шар <code>txt</code> кладеться поверх звичайним Alpha Over. Колір трохи чистіший, ніж був поверх деталі, бо під лінією більше не додається освітлення поверхні.</div>
+<div class="unv">Перевірено тестовими рендерами: сфера-різак і площина Section, кілька вирізів на одній деталі, власний матеріал бордера, Blur. Не перевірено: Custom-різак, motion blur на рухомих деталях, приріст часу рендера на важких сценах. Бордер, прихований за самою деталлю (наприклад, на внутрішніх стінках), може просвічувати на шарі <code>txt</code>.</div>
 
 <h3 id="fui">HUD FUI</h3>
 <div class="what"><b class="t">Що це</b>Декоративні елементи інтерфейсу: шкала з рисками, кутові дужки, лічильник, бари/слайдери.</div>
@@ -620,6 +640,25 @@ td:first-child{white-space:nowrap}
 <p>Комплектні пресети: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
 <div class="note">Для <b>Fade</b> потрібен матеріал, що читає атрибут <code>hud_fade</code>. Стандартний <code>TextReveal_Fade</code> це вміє; якщо його немає у файлі, застосування пресета з ним створить його наново.</div>
 
+<h2 id="wetweather">6г. Wet Weather</h2>
+<p>Дощ на будь-якій моделі: краплі б'ють у поверхню, прилипають, зливаються й стікають, звисають і зриваються з країв; над поверхнею підстрибує водяний пил; за бажанням ростуть калюжі там, де ви їх намалюєте. Панель: <b>Rost Tools → Wet Weather</b>. Працює на будь-якій формі (перевірено на сфері, циліндрі, кубі з фаскою, торі).</p>
+<ol><li>У сцені має бути камера шоту. В Object Mode виділіть <b>усю модель</b> (усі деталі).</li>
+<li>Натисніть <b>Make it Rain</b>. Інструмент сам знаходить грані, куди долітає дощ: пропускає сховані під іншими деталями і (галочка <b>Only what the camera sees</b>) усе, що не потрапляє в кадр за весь шот.</li>
+<li>Налаштуйте дощ повзунками (нижче). Після зміни <b>Rain angle</b> / <b>Direction</b> або руху камери натисніть кнопку оновлення поверхонь (стрілки).</li>
+<li>Калюжі (необов'язково): <b>Add Puddles</b> створює сітку над найбільшим пласким верхом і вмикає Weight Paint. Малюйте білим, де мають бути калюжі, <b>подалі від країв</b>. <b>Done Painting</b>.</li>
+<li><b>Bake All</b>, потім збережіть файл. Кеш вбудовується в .blend, тож рендер (і на іншому комп'ютері, і на фермі) не потребує аддона.</li></ol>
+<ul><li><b>Rain starts at frame</b> — кадр, з якого починається дощ (наприклад, після того як зачиняться двері).</li>
+<li><b>Rain angle</b> — нахил від вертикалі; <b>Direction</b> — 0 = дощ летить від камери, + = вправо. Дощ, що летить від камери, б'є в грані, повернуті до глядача.</li>
+<li><b>Top density</b> — крапель на кадр на м² (згори); <b>Wall density</b> — окремий дощ на стінки, повернуті до дощу.</li>
+<li><b>Drop size (top / walls)</b> і <b>Runs from size (top / walls)</b>: крапля, більша за поріг, стікає. Щоб потоки виникали від злиття, розмір має бути меншим за поріг (панель підкаже).</li>
+<li><b>Merge reach</b>, <b>Hanging drops</b>, <b>Trail drops</b>, <b>Crowns</b> — злиття, висячі краплі, сліди, корони.</li>
+<li><b>Splash mist</b>: Amount, Density, Height — водяний пил над верхніми гранями, наростає від початку дощу.</li>
+<li><b>Puddles</b>: Growth — як швидко ростуть; Keep to mask — наскільки калюжа тримається межі маски.</li>
+<li>Після будь-якої зміни дощу чи калюж: <b>Delete Bake</b> → <b>Bake All</b> (панель показує «Settings changed»).</li>
+<li><b>Remove Wet Weather</b> прибирає все; модель не змінюється.</li></ul>
+<div class="note">Motion blur: на калюжах і пилу вимкніть <b>Deformation</b> (Object Properties → Motion Blur), на краплях можна лишити. Якщо краплі за склом чорні — підніміть Render → Light Paths → <b>Total</b> (наприклад, до 16): він обмежує всі інші відскоки.</div>
+<p>Обмеження: калюжі — лише на пласкому горизонтальному верху, без переливу через край; грані з вивернутими нормалями дощ не бачить.</p>
+
 <h2 id="faq">7. Типові проблеми</h2>
 <table><tr><th>Симптом</th><th>Причина і що робити</th></tr>
 <tr><td>HUD-елемент зʼявився, але порожній</td><td>Нові елементи створюються зі Static і мають бути видимими. Якщо елемент у режимі Animated, кадр = Start Frame: перейди на кадр після нього або ввімкни Static / Preview All.</td></tr>
@@ -629,10 +668,12 @@ td:first-child{white-space:nowrap}
 <tr><td>Ручка Label діаметра не рухає підпис</td><td>Стиль Across / Text Center лише повертає лінію. Постав стиль Leader (Add Handles робить це сам).</td></tr>
 <tr><td>Рендер чорний після Gradient Mask</td><td>Натисни Surface Mode (повертає звичайну подачу); Load &amp; Apply тепер підключає композитор сам.</td></tr>
 <tr><td>Proximity Alpha: усе прозоре / нічого не видно</td><td>Підлаштуй Falloff Start / End у модифікаторі під розмір сцени.</td></tr>
+<tr><td>Бордер розрізу зник у вьюпорті або на шарі model</td><td>Увімкнено окремий шар для бордера: він є лише на <code>txt</code> і <code>all</code>. Повернути: CUT EDGE → <b>Back to all layers</b>.</td></tr>
+<tr><td>«Add a view layer named 'txt' first»</td><td>Створи view layer з назвою <code>txt</code> і натисни кнопку ще раз.</td></tr>
 <tr><td>Кнопки Add HUD пишуть «Library not found»</td><td>Перевір <b>HUD Library</b> у Preferences аддона.</td></tr>
 <tr><td>STEP Pipeline: «Report» падає (KeyError Lmax_mm)</td><td>Стара версія аддона. Постав версію з репозиторію.</td></tr>
 <tr><td>Символ «·» не відображається в підписі</td><td>У Bfont Regular і Artifakt Element Thin він є; перевір, який шрифт стоїть у HUD Style → Font.</td></tr>
-<tr><td>Кнопка Run не працює / скрипт не знайдено</td><td>STEP Pipeline очікує <code>…\AssetsLibrary\EXM_Pipeline</code> і аддон CADder; без них панель порожня.</td></tr></table>
+<tr><td>Кнопка Run не працює / скрипт не знайдено</td><td>STEP Pipeline очікує <code>library\EXM_Pipeline</code> в аддоні (або папку, вказану в Preferences) і аддон CADder; без них панель порожня.</td></tr></table>
 
 <h2 id="unv">Що не вдалося перевірити</h2>
 <ul>

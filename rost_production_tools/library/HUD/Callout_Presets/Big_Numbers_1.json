@@ -127,7 +127,7 @@
         },
         "Flicker": {
           "type": "NodeSocketFloat",
-          "value": 0.6000000238418579
+          "value": 0.0
         },
         "Line Material": {
           "type": "NodeSocketMaterial",
@@ -277,7 +277,7 @@
         },
         "Flicker": {
           "type": "NodeSocketFloat",
-          "value": 0.4000000059604645
+          "value": 0.0
         },
         "Line Material": {
           "type": "NodeSocketMaterial",

@@ -1,6 +1,6 @@
 # Rost Production Tools 4.4
 
-Blender 5.2 add-on (Cycles): STEP pipeline, CAD Auto-Rig, Rost Light Rig, **Reveal Passes** (shell-to-glass reveal: gradient mask with plane or shape control, `alternative` / `line` view layers, wireframe collection, editable compositor, multilayer EXR), **Render Passes** (multi-view-layer render with per-pass DoF / alpha / path and quality presets), HUD graphics (Callout, Measure, Section, Volume Cut, Style, FUI), Proximity Alpha, Gradient Mask and scene utilities. Section, Volume Cut and Callout have preset lists. All panels live in the N-panel tab **Rost Tools**.
+Blender 5.2 add-on (Cycles): STEP pipeline, CAD Auto-Rig, Rost Light Rig, **Reveal Passes** (shell-to-glass reveal: gradient mask with plane or shape control, `alternative` / `line` view layers, wireframe collection, editable compositor, multilayer EXR), **Render Passes** (multi-view-layer render with per-pass DoF / alpha / path and quality presets), HUD graphics (Callout, Measure, Section, Volume Cut, Style, FUI), Proximity Alpha, Gradient Mask and scene utilities. Section, Volume Cut and Callout have preset lists. All panels live in the N-panel tab **Rost Tools**. Also: **Wet Weather** (rain, drips, puddles), and the Section / Volume Cut border can be rendered on a separate `txt` view layer.
 
 ## Installation
 
@@ -28,6 +28,10 @@ rost_production_tools/        add-on package (zip this folder)
   __init__.py
   render_passes.py
   reveal_passes.py
+  glass_reveal.py
+  text_reveal.py
+  wet_weather.py
+  cut_line.py
   library/
     HUD/                      HUD_Elements, HUD_FUI, HUD_Section, HUD_Style, HUD_VolumeCut,
                               Callout_Presets/, Section_Presets/
