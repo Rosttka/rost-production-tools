@@ -91,7 +91,7 @@ td:first-child{white-space:nowrap}
 <li><a class="n" href="#light">Rost Light Rig</a> — One ready set of lights (Key, Fill, Rim, spots and points) on one armature. It can be animated, saved to presets and moved between scenes. <a class="m" href="#light">details →</a></li>
 </ul></section>
 <section><div class="mh">HUD graphics</div><ul>
-<li><a class="n" href="#style">HUD Style</a> — One object with shared thicknesses, font, paddings and materials. Change it and all connected HUD elements change together. <a class="m" href="#style">details →</a></li>
+<li><a class="n" href="#style">HUD presets</a> — They keep the look and the number of elements, no animation. One button updates every element of the scene made with a preset. <a class="m" href="#style">details →</a></li>
 <li><a class="n" href="#callout">HUD Callout</a> — A callout: a ring on the part, a leader line and a text label. It can cut a hole under the ring or show the object as an "X-ray". <a class="m" href="#callout">details →</a></li>
 <li><a class="n" href="#measure">HUD Measure</a> — Dimension callouts: angle (Angle), diameter (Diameter) and thickness (Thickness). The value is calculated automatically and shown as a label. <a class="m" href="#measure">details →</a></li>
 <li><a class="n" href="#section">HUD Section</a> — A section plane with hatched fill, an outline and a "ghost" of the cut-away part. Works through the part materials. <a class="m" href="#section">details →</a></li>
@@ -116,7 +116,7 @@ td:first-child{white-space:nowrap}
 <div class="what"><b class="t">Installation</b>
 The addon is the package <code>rost_production_tools_4.4.0.zip</code> (modules + the <code>library/</code> folder with the HUD, light and Reveal libraries). Blender → Preferences → Add-ons → Install from Disk → pick the zip → enable it. The panels live in the N-panel of the 3D viewport, tab <b>Rost Tools</b>. The <b>"?"</b> button in the Production Tools header opens this guide.<br>
 The addon Preferences contain these paths: <b>HUD Library</b> (by default <code>library/</code> inside the package), <b>Preset Folder</b> (your own Section / Volume Cut / Callout presets; the standard folder is <code>scripts/presets/rost_hud_*</code> in the Blender profile), <b>Pipeline Folder</b> (the STEP Pipeline scripts; empty = <code>library/EXM_Pipeline</code> inside the addon).<br>
-Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD Style · HUD FUI · Rost Light Rig · STEP Pipeline. All are collapsed by default. The render engine for all tools is <b>Cycles</b>.</div>
+Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD FUI · Rost Light Rig · STEP Pipeline. All are collapsed by default. The render engine for all tools is <b>Cycles</b>.</div>
 <div class="note"><b>Library Override.</b> If the materials come from a linked library (Library Override), the HUD tools localise them into <code>.local</code> copies; the <b>Sync Local Materials</b> button (Production Tools) updates such copies after the original changes.</div>
 
 <div class="note">The HUD tools take their templates from the <code>HUD_Elements.blend</code> library (the path is in the addon Preferences, field <b>HUD Library</b>; next to it are the <code>Callout_Presets</code> folder, <code>HUD_FUI.blend</code> and other files). Without these files the Add buttons return the error "Library not found".</div>
@@ -271,31 +271,23 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <div class="unv">Not checked separately: creating and setting up the Spots and Points slots, Additional, the animation of transitions in a frame-by-frame render (only frames 1 and 60 were checked), moving a preset between files.</div>
 
 <h2 id="hud">4. HUD graphics</h2>
-<p>All tools are Geometry Nodes modifiers from the library; they are added at the position of the <b>3D cursor</b>. Labels are rendered with the HUD Style font; Cyrillic and special symbols depend on the font (the standard Bfont Regular and Artifakt Element Thin have the "·" dot; check your font if a symbol does not appear).</p>
+<p>All tools are Geometry Nodes modifiers from the library; they are added at the position of the <b>3D cursor</b>. Labels are rendered with the element's own font (Font); Cyrillic and special symbols depend on the font (the standard Bfont Regular and Artifakt Element Thin have the "·" dot; check your font if a symbol does not appear).</p>
 
 <div class="shot"><div class="im"><img src="img/hud-01-collapsible.png" alt="HUD Tools: collapsible panels"></div><div class="cap"><span class="tag t-do">BEFORE</span>All HUD panels are gathered into one <b>HUD Tools</b> panel as collapsible subpanels: Callout, Measure, Section, Volume Cut, Style, FUI. Expand only the one you are working with; the state is remembered.</div></div>
 
 <h4>Common to all HUD elements</h4>
 <ul>
 <li><b>No shadows.</b> HUD lines, fills and texts cast no shadows on the model.</li>
-<li><b>Reflection</b> (0…1, default 0.3) — how strongly an element shows up in glass and glossy surfaces. Available in Callout (Label, Ring), Thickness and HUD Style; for titles it is in the Text Reveal presets panel. FUI, Measure (except Thickness) and Section have no such slider. Reflections belong to the layers with the model, so re-render those after changing it.</li>
+<li><b>Reflection</b> (0…1, default 0.3) — how strongly an element shows up in glass and glossy surfaces. Available in Callout (Label, Ring) and Thickness; for titles it is in the Text Reveal presets panel. FUI, Measure (except Thickness) and Section have no such slider. Reflections belong to the layers with the model, so re-render those after changing it.</li>
 <li><b>Flicker</b> is 0 by default. Raise it by hand when you want the flickering.</li>
 <li><b>Fast Preview (no boolean)</b> — a button in the Section and Volume Cut panels. It switches the booleans off in the viewport only, so a camera animation can be played back on heavy models; while it is on, the viewport does not show the cut part the way the render does. Press it again to restore everything. The final render is not affected.</li>
 </ul>
 <p>Existing scenes keep their own copies of the node groups: the new defaults and Reflection appear after <b>Update HUD from Library</b>.</p>
 
-<h3 id="style">HUD Style</h3>
-<div class="what"><b class="t">What it is</b>One <code>HUD_Style</code> object with shared parameters: line thickness, font size, paddings, materials. All HUD elements "connected to the style" change together.</div>
-<div class="split">
-<div class="shot"><div class="im"><img src="img/style-01-panel-empty.png" alt="Style, empty"></div><div class="cap"><span class="tag t-do">BEFORE</span>Only Add Style.</div></div>
-<div class="shot"><div class="im"><img src="img/style-02-panel.png" alt="Style panel"></div><div class="cap"><span class="tag t-act">ACTION</span>Add Style → the parameters Line, Thin Line, Accent Line, Ring Line Scale, Font Size, Text Padding, Arrow, Dot, Pattern; Font, Line / Text / Fill Material; <b>Apply Style</b>; <b>Selected: Style / Own</b>.</div></div></div>
-<div class="shot"><div class="im"><img src="img/style-03-changed.jpg" alt="Style changed"></div><div class="cap"><span class="tag t-res">RESULT</span>After changing Line / Font Size the callout is redrawn (a thinner line, smaller text) — without touching the Callout itself.</div></div>
-<ol class="steps"><li>Add <code>HUD_Style</code> once per scene.</li><li>Change the parameters.</li><li><b>Apply Style</b> — connects all HUD elements of the scene (the "Styled modifiers" counter).</li><li>For a single element: <b>Own</b> (its own values instead of the style), <b>Style</b> — back.</li></ol>
-<p><b>Style presets.</b> Above the parameters there is a drop-down list and buttons: apply (the import icon), save (+), delete (trash can), open the folder. A preset holds all style parameters, the <b>font and the materials</b> (by name). Picking an entry in the list applies the style to the scene at once and hands the font and materials to the elements, like <b>Apply Style</b>. If the scene has no HUD Style yet, it is added automatically, so in a new scene it is enough to pick a preset. A font that is not in the file is loaded from the saved path; a missing material is looked up in the addon library; whatever is not found is shown in the message. A deleted preset is moved into the <code>_deleted</code> subfolder. The files live in <code>scripts/presets/rost_hud_style</code> of the Blender profile (or in <code>Style_Presets</code> of your own folder from Preferences); you can move them to another PC by copying that folder.</p>
-<div class="shot"><div class="im"><img src="img/style-05-presets.png" alt="HUD Style: presets"></div><div class="cap"><span class="tag t-act">ACTION</span>The top of the HUD Style panel: the preset list and the buttons apply, save (+), delete, open the folder. Below are the style parameters, the font, the materials, <b>Apply Style</b> and the <b>Selected: Style / Own</b> switch.</div></div>
-<p><b>What exactly the style overrides.</b> In the <b>HUD Callout</b> and <b>HUD Style</b> sections there is a <b>Style</b> block under the active object. The <b>Style / Own</b> buttons at the top turn the style on or off for the whole object, and the <b>Style</b> button in each block (Callout Label, Ring…) does it for that block only. While the style is on, the inputs it controls are shown <b>grey</b>: the value comes from the style (it says from which parameter) and cannot be edited in the element. The ring thickness (Thickness in Ring) is not locked but multiplied by <b>Ring Line Scale</b>. The font and materials are handed over by the Apply Style button, so they are grey too. The list of inputs is read from the group nodes, so it always matches what actually works. <b>Leader Gap</b> no longer depends on the style: it is the distance at which the leader leaves the target ring (0 = the leader touches the ring) and it is always its own. In scenes created earlier the groups have to be updated with the <b>Update HUD from Library</b> button, otherwise Leader Gap is still controlled by the style's Text Gap parameter (it will be grey in the Style block).</p>
-<div class="shot"><div class="im"><img src="img/style-04-block.png" alt="The Style block on an object"></div><div class="cap"><span class="tag t-res">RESULT</span>The <b>Style</b> block in the HUD Callout panel with the style on: the inputs controlled by the style are grey and labelled with their source (for example "Font Size: 8 ← Style"); <b>Leader Gap</b> stays free.</div></div>
-<div class="unv">Not verified: loading a font and a material in a clean scene from another file.</div>
+<h3 id="style">HUD presets (replace HUD Style)</h3>
+<p>HUD Callout, HUD Measure and HUD FUI share the same <b>Preset (look only)</b> block. A preset is <b>only the look and the number of elements</b>. Animation (Timing, keyframes, frames, durations, rotation), text, measured values and orientation are never written to a preset or read from it, even if an old file contains them. Animation is copied only together with the object (Shift+D).</p>
+<ol class="steps"><li>Select an element (or its Root / Label) and press <b>Save</b>. The dialog shows which object the look is taken from.</li><li>Pick a preset in the list and press <b>Apply</b>: only the selected elements change. Existing rings keep their keys, a new ring takes the timing of the last one, an extra ring goes away with its keys.</li><li><b>Apply to All with this preset</b> updates every element of the scene made with this preset.</li></ol>
+<p><b>Old scenes with HUD Style.</b> If an element is still connected to the old style, the panel shows a red warning and the <b>Convert old HUD Style</b> button: the style values are written into the elements themselves and the look does not change. Apply does it for the selected elements on its own.</p>
 
 <h3 id="callout">HUD Callout</h3>
 <div class="what"><b class="t">What it is</b>A callout: a ring on the part + a leader line + a text label. It can cut a hole in the object under the ring (Cutout) or make it an "X-ray".</div>
@@ -327,7 +319,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>Hole Opacity</td><td>The opacity of the hole "bottom" (0 in the test).</td></tr>
 <tr><td>Ghost</td><td>The visibility of the semi-transparent "glass" in place of the cut part (1.0 in the test).</td></tr>
 <tr><td>Add to Selected</td><td>Connects the selected parts to the hole (changes the materials to copies); ✕ removes; ↻ updates. The line below shows the number of materials cut.</td></tr>
-<tr><td>Presets</td><td>The list, Apply / Save, 📁 opens the folder. <b>Keep Start</b> keeps the Start Frame, <b>Keep Text</b> keeps the label text.</td></tr>
+<tr><td>Preset (look only)</td><td>The list, Apply, Save, Apply to All, 📁 opens the folder. Animation and text do not change.</td></tr>
 <tr><td>Update HUD from Library</td><td>Now a separate button at the top of the Rost Tools tab, above all panels. It updates the node groups of all HUD tools (Callout, Cutout, Measure, Section, Volume Cut, FUI, Style) from the library after the templates change. It does not touch Light Rig, STEP Pipeline and Render Passes.</td></tr></table></div></div>
 
 <h4>Ring layers (Properties → Modifiers)</h4>
@@ -393,16 +385,16 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>Use Label Point, Use Leader Point, Leader Line</td><td>The text stands where the <code>_Label</code> handle is. The leader goes from the shelf edge to the <code>_Leader</code> handle (without Use Leader Point the leader end is in the middle of the dimension line). Leader Line turns the leader off.</td></tr>
 
 <tr><td>Custom Text, Text</td><td>A switch: off = the number is calculated from the handles (Units, Show Unit, Decimals, Prefix, Metric / Imperial); on = you write your own text in the Text field. The <code>|</code> character gives a new line (type <code>||</code> to get a literal | in the text), Line Spacing is the line spacing.</td></tr>
-<tr><td>Shelf, Shelf Padding (mm)</td><td>The shelf under the text, as in Callout. Padding is how much longer it is than the text on each side (taken from HUD Style if Use Style is on).</td></tr>
+<tr><td>Shelf, Shelf Padding (mm)</td><td>The shelf under the text, as in Callout. Padding is how much longer it is than the text on each side.</td></tr>
 <tr><td>Leader Style, Elbow (mm), Leader Gap (mm)</td><td>Straight is a straight leader; Elbow is a short horizontal from the shelf and then straight. Leader Gap is the gap before the end of the leader.</td></tr>
 <tr><td>Dimension Dashed, Extension Dashed, Leader Dashed</td><td>Dashing separately for the dimension line (with tiles and the centre line), the extension lines and the leader. Dash (mm) and Dash Gap (mm) are the dash length and the gap, shared by all.</td></tr>
-<tr><td>End Dots, Dot Size (mm)</td><td>Dots at the ends of the leader: at the shelf edge and at the Leader handle. The size comes from the style (Use Style).</td></tr>
+<tr><td>End Dots, Dot Size (mm)</td><td>Dots at the ends of the leader: at the shelf edge and at the Leader handle.</td></tr>
 <tr><td>Face Camera, Flip Text, Text Rotation, Mirror Text X/Y/Z</td><td>As in Angle and Diameter: the label towards the camera, a 180° turn, an extra rotation, a mirror.</td></tr>
 <tr><td>Use Points, Thickness (mm)</td><td>Turn Use Points off to set the size by a number without handles.</td></tr>
 <tr><td>Preview Full, Start Frame, Duration, Use Out, Out Frame, Slide (mm)</td><td>Appearance: the arrows slide in to the surfaces (Slide is from where), the lines stretch, then the text appears. Out is the same in reverse order.</td></tr></table>
 <div class="shot"><div class="im"><img src="img/measure-06-thickness-custom.png" alt="Thickness: custom text and dashes"></div>
 <div class="cap"><span class="tag t-res">RESULT</span>The same tool with its own two-line text (<code>WALL 8|2 pcs</code>), a straight leader, dashes on all lines and dots at the ends of the leader.</div></div>
-<div class="note">The lines are flat ribbons (not tubes); the line thickness, the arrow length and width, the font and the paddings come from <b>HUD Style</b> if it exists in the scene (Use Style). A new Thickness connects to the style at once. Do not scale the Root and the tool: the size is set by the handles.</div>
+<div class="note">The lines are flat ribbons (not tubes); the line thickness, the arrow length and width, the font and the paddings are set in the element itself or by a preset. Do not scale the Root and the tool: the size is set by the handles.</div>
 <div class="unv">Thickness was checked on a test scene (an 8 and a 12 mm wall, a rotated cursor, Auto/Inside/Outside, Offset with extension lines, Imperial, appearance and disappearance, Update HUD from Library). The shelf, custom text, dashes, Elbow and dots were checked visually. Face Camera and Mirror Text were checked only for the absence of errors, not visually. It has not yet been run on real EXM scenes (Library Override).</div>
 
 <h3 id="section">HUD Section</h3>
@@ -435,7 +427,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <div>
 <ol class="steps">
 <li>The cursor in the centre of the cutter. The shape button: <b>Sphere</b>, <b>Box</b>, <b>Cylinder</b> or the Custom icon (first make a closed cutter mesh active).</li>
-<li>The cutter presets work as in Section (the list, ⤓, 🗑, the folder; the standard folder is <code>rost_hud_volcut</code>).</li>
+<li>The cutter presets work as in Section (the list, ⤓, 🗑, the folder; the standard folder is <code>rost_hud_volumecut</code>).</li>
 <li>The radius / sizes are in the parameters; the cutter can be moved like a regular object.</li>
 <li>The cutter active + the parts selected → <b>Add to Selected</b>.</li>
 <li><b>Cut Outside (keep inside)</b> — switches between cutting inside and keeping only what is in the cutter.</li></ol></div></div>
@@ -468,7 +460,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>Counter</td><td>A number counter with Prefix / Suffix, a mode, the number of digits.</td></tr>
 <tr><td>Bars / Sliders</td><td>Bar, Segments, Equalizer, Slider.</td></tr>
 <tr><td>Preview All: On / Off</td><td>Show all HUD elements in full (Preview Full) or bring the animation back.</td></tr>
-<tr><td>Timing: Static / Animated / Keyed</td><td>The appear mode for all HUD elements of the scene, see the "HUD Timing" section below.</td></tr>
+<tr><td>Timing: Static / Animated / Keyed</td><td>The appear mode for the selected HUD elements, see the "HUD Timing" section below.</td></tr>
 <tr><td>Face Camera / ✕</td><td>A Copy Rotation constraint to the scene camera on the selected ones; ✕ removes it.</td></tr></table></div></div>
 <div class="shot"><div class="im"><img src="img/fui-01-all.jpg" alt="All FUI">
 <span class="mk" style="left:38%;top:78%">1</span><span class="mk" style="left:24%;top:20%">2</span><span class="mk" style="left:72%;top:26%">3</span><span class="mk" style="left:78%;top:44%">4</span></div>
@@ -483,7 +475,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>Animated</td><td>As before: the appearance by <b>Start Frame</b> and <b>Duration</b>, the disappearance by <b>Use Out</b> / <b>Out Frame</b> / <b>Out Duration</b>.</td></tr>
 <tr><td>Keyed</td><td>The frame comes from the <b>Animation</b> slider (0–2): <b>0 → 1</b> is the appearance, <b>1 → 2</b> is the disappearance (Use Out is required). You keyframe Animation, like Anim Progress in GN_Curve_Seq_Anim.</td></tr></table>
 <ol class="steps">
-<li>In the HUD Callout / Measure / FUI panel find the <b>Timing</b> block: the <b>Static / Animated / Keyed</b> buttons switch all HUD elements of the scene.</li>
+<li>In the HUD Callout / Measure / FUI panel find the <b>Timing</b> block: the <b>Static / Animated / Keyed</b> buttons switch only the selected HUD elements (press A first for all of them).</li>
 <li>For a single element: the same block shows <b>Timing</b> and <b>Animation</b> of its modifiers (Callout has several: Ring, Label).</li>
 <li><b>Order of appearance and disappearance</b>: select several elements → <b>Stagger</b>. Start Frame and Out Frame are shifted by name order; Step In / Step Out is the step in frames, Reverse Appear / Reverse Disappear is the reverse order.</li></ol>
 <div class="note">The mode is added automatically to the library groups when an element is created (the library files are not changed). Old elements in scenes get Timing = Animated, so the behaviour does not change. Only the scene frame is replaced; the rotation and pulsation (in seconds) run in real time.</div>
@@ -627,7 +619,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 
 <h2 id="textreveal">6c. Text Reveal</h2>
 <div class="what"><b class="t">What it is</b>A Geometry Nodes asset for making text appear and disappear by character, word, line or all at once. The addon adds it to the scene and saves its settings as <b>presets</b> that work in any project.</div>
-<div class="note">The <b>Text Reveal</b> node group ships with the addon (<code>library/TextReveal.blend</code>), no setup is needed. If one of your asset libraries (Preferences → File Paths) has its own <b>Text Reveal</b> group, that one is used first.</div>
+<div class="note">The <b>Text Reveal</b> node group ships with the addon (<code>library/TextReveal.blend</code>), no setup is needed. The addon does not scan your asset libraries.</div>
 <div class="row">
 <div class="shot"><div class="im"><img src="img/tr-01-panel.png" alt="Text Reveal Presets panel"></div><div class="cap"><span class="tag t-do">PANEL</span>Add Text Reveal, the preset list and the Apply, Save, Delete, Folder buttons.</div></div>
 </div>
@@ -639,7 +631,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <li>Choose <b>Unit</b> (Character / Word / Line / All), <b>Order</b> (Forward / Reverse / Center Out / Edges In / Random) and <b>Ease</b>.</li>
 <li>Combine the effects: <b>Fade</b>, <b>Scale</b>, <b>Grow From</b>, <b>Slide</b>, <b>Rotate</b>, <b>Bounce</b>. <b>Anchor</b> sets the pivot; <b>Anchor Per Unit</b> moves it to each word or line.</li></ol>
 <h3>Presets</h3>
-<p>With a Text Reveal object active, the panel shows a preset list with <b>Apply</b>, <b>Save</b>, <b>Delete</b> and <b>Folder</b> buttons. Picking a preset from the list applies it at once to the active object and to every selected object with Text Reveal. <b>Save</b> keeps the look, timing, font and material; the text and the Start / Out Frame are saved only if you tick them in the dialog. Deleted presets move to the <code>_deleted</code> folder.</p>
+<p>With a Text Reveal object active, the panel shows a preset list with <b>Apply</b>, <b>Save</b>, <b>Delete</b> and <b>Folder</b> buttons. Picking a preset from the list applies it at once to the active object and to every selected object with Text Reveal. <b>Save</b> keeps the look, timing, font and material; the text is saved only if you tick it in the dialog, and the Start / Out Frame are never saved. Deleted presets move to the <code>_deleted</code> folder.</p>
 <p>Built-in presets: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
 <div class="note"><b>Fade</b> needs a material that reads the <code>hud_fade</code> attribute. The default <code>TextReveal_Fade</code> does; if it is missing, applying a preset that uses it rebuilds it.</div>
 
@@ -675,7 +667,7 @@ Panel order: Render Passes · Reveal Passes · Production Tools · HUD Callout �
 <tr><td>"Add a view layer named 'txt' first"</td><td>Create a view layer named <code>txt</code> and press the button again.</td></tr>
 <tr><td>The Add HUD buttons say "Library not found"</td><td>Check <b>HUD Library</b> in the addon Preferences.</td></tr>
 <tr><td>STEP Pipeline: "Report" crashes (KeyError Lmax_mm)</td><td>An old version of the addon. Install the version from the repository.</td></tr>
-<tr><td>The "·" symbol is not shown in the label</td><td>Bfont Regular and Artifakt Element Thin have it; check which font is set in HUD Style → Font.</td></tr>
+<tr><td>The "·" symbol is not shown in the label</td><td>Bfont Regular and Artifakt Element Thin have it; check which font is set in the element (Font).</td></tr>
 <tr><td>The Run button does not work / the script is not found</td><td>STEP Pipeline expects <code>library/EXM_Pipeline</code> inside the addon (or the folder set in Preferences) and the CADder addon; without them the panel is empty.</td></tr></table>
 
 <h2 id="unv">What could not be verified</h2>

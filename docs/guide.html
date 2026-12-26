@@ -91,7 +91,7 @@ td:first-child{white-space:nowrap}
 <li><a class="n" href="#light">Rost Light Rig</a> — Один готовий набір світла (Key, Fill, Rim, спотів і точкових) на одній арматурі. Його можна анімувати, зберігати в пресети й переносити між сценами. <a class="m" href="#light">детально →</a></li>
 </ul></section>
 <section><div class="mh">HUD-графіка</div><ul>
-<li><a class="n" href="#style">HUD Style</a> — Один об'єкт зі спільними товщинами, шрифтом, відступами й матеріалами. Змінюєш його, і всі підключені HUD-елементи змінюються разом. <a class="m" href="#style">детально →</a></li>
+<li><a class="n" href="#style">Пресети HUD</a> — Зберігають вигляд і кількість елементів, без анімації. Одна кнопка оновлює всі елементи сцени з цим пресетом. <a class="m" href="#style">детально →</a></li>
 <li><a class="n" href="#callout">HUD Callout</a> — Виноска: кільце на деталі, лінія-лідер і текстова мітка. Може вирізати отвір під кільцем або показувати об'єкт «рентгеном». <a class="m" href="#callout">детально →</a></li>
 <li><a class="n" href="#measure">HUD Measure</a> — Розмірні виноски: кут (Angle), діаметр (Diameter) і товщина (Thickness). Значення рахується автоматично й виводиться підписом. <a class="m" href="#measure">детально →</a></li>
 <li><a class="n" href="#section">HUD Section</a> — Площина розрізу із заливкою-штриховкою, контуром і «примарою» відсіченої частини. Працює через матеріали деталей. <a class="m" href="#section">детально →</a></li>
@@ -116,7 +116,7 @@ td:first-child{white-space:nowrap}
 <div class="what"><b class="t">Встановлення</b>
 Аддон — пакет <code>rost_production_tools_4.4.0.zip</code> (модулі + папка <code>library/</code> з бібліотеками HUD, світла, Reveal). Blender → Preferences → Add-ons → Install from Disk → вибрати zip → увімкнути. Панелі — N-панель 3D-вʼюпорта, вкладка <b>Rost Tools</b>. Кнопка <b>«?»</b> у заголовку Production Tools відкриває цей гайд.<br>
 У Preferences аддона є шляхи: <b>HUD Library</b> (за замовчуванням — <code>library/</code> всередині пакета), <b>Preset Folder</b> (власні пресети Section / Volume Cut / Callout; стандартна тека — <code>scripts/presets/rost_hud_*</code> у профілі Blender), <b>Pipeline Folder</b> (скрипти STEP Pipeline).<br>
-Порядок панелей: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD Style · HUD FUI · Rost Light Rig · STEP Pipeline. Усі згорнуті за замовчуванням. Рушій для всіх інструментів — <b>Cycles</b>.</div>
+Порядок панелей: Render Passes · Reveal Passes · Production Tools · HUD Callout · HUD Measure · HUD Section · HUD Volume Cut · HUD FUI · Rost Light Rig · STEP Pipeline. Усі згорнуті за замовчуванням. Рушій для всіх інструментів — <b>Cycles</b>.</div>
 <div class="note"><b>Library Override.</b> Якщо матеріали прийшли з лінкованої бібліотеки (Library Override), HUD-інструменти локалізують їх у копії <code>.local</code>; кнопка <b>Sync Local Materials</b> (Production Tools) оновлює такі копії після змін в оригіналі.</div>
 
 <div class="note">HUD-інструменти беруть шаблони з бібліотеки <code>HUD_Elements.blend</code> (шлях — у Preferences аддона, поле <b>HUD Library</b>; поруч папки <code>Callout_Presets</code>, файли <code>HUD_FUI.blend</code> та ін.). Без цих файлів кнопки Add повертають помилку «Library not found».</div>
@@ -270,31 +270,23 @@ td:first-child{white-space:nowrap}
 <div class="unv">Не знімав окремо: створення і налаштування слотів Spots та Points, Additional, анімація переходів у рендері «кадр за кадром» (перевірено лише кадри 1 і 60), перенесення пресета між файлами.</div>
 
 <h2 id="hud">4. HUD-графіка</h2>
-<p>Усі інструменти — Geometry Nodes-модифікатори з бібліотеки; додаються в позицію <b>3D-курсора</b>. Підписи рендеряться шрифтом HUD Style; кириличні і спецсимволи залежать від шрифту (у стандартному Bfont Regular і в Artifakt Element Thin крапка «·» є; перевір свій шрифт, якщо символ не зʼявляється).</p>
+<p>Усі інструменти — Geometry Nodes-модифікатори з бібліотеки; додаються в позицію <b>3D-курсора</b>. Підписи рендеряться шрифтом самого елемента (Font); кириличні і спецсимволи залежать від шрифту (у стандартному Bfont Regular і в Artifakt Element Thin крапка «·» є; перевір свій шрифт, якщо символ не зʼявляється).</p>
 
 <div class="shot"><div class="im"><img src="img/hud-01-collapsible.png" alt="HUD Tools: згортувані панелі"></div><div class="cap"><span class="tag t-do">ДО</span>Усі HUD-панелі зібрані в одну панель <b>HUD Tools</b> як згортувані підпанелі: Callout, Measure, Section, Volume Cut, Style, FUI. Розгортай лише ту, з якою працюєш; стан запамʼятовується.</div></div>
 
 <h4>Спільне для всіх HUD-елементів</h4>
 <ul>
 <li><b>Без тіней.</b> HUD-лінії, заливки й тексти не кидають тіней на модель.</li>
-<li><b>Reflection</b> (0…1, за замовчуванням 0.3) — наскільки сильно елемент відбивається у склі та глянцевих поверхнях. Є в Callout (Label, Ring), Thickness і HUD Style; для титрів — у панелі пресетів Text Reveal. У FUI, Measure (крім Thickness) і Section такого повзунка немає. Відбиття видно в шарах з моделлю, тож після зміни перерендери саме їх.</li>
+<li><b>Reflection</b> (0…1, за замовчуванням 0.3) — наскільки сильно елемент відбивається у склі та глянцевих поверхнях. Є в Callout (Label, Ring), Thickness; для титрів — у панелі пресетів Text Reveal. У FUI, Measure (крім Thickness) і Section такого повзунка немає. Відбиття видно в шарах з моделлю, тож після зміни перерендери саме їх.</li>
 <li><b>Flicker</b> за замовчуванням 0. Якщо мерехтіння потрібне, підніми його вручну.</li>
 <li><b>Fast Preview (no boolean)</b> — кнопка в панелях Section і Volume Cut. Вимикає булеани лише у вьюпорті, щоб анімацію камери можна було програвати на важких моделях; поки режим увімкнений, вирізаної деталі у вьюпорті не видно так, як на рендері. Повторне натискання повертає все. Фінальний рендер не змінюється.</li>
 </ul>
 <p>У вже наявних сценах лежать власні копії node-груп: нові значення за замовчуванням і Reflection зʼявляться після <b>Update HUD from Library</b>.</p>
 
-<h3 id="style">HUD Style</h3>
-<div class="what"><b class="t">Що це</b>Один обʼєкт <code>HUD_Style</code> зі спільними параметрами: товщина ліній, розмір шрифту, відступи, матеріали. Усі HUD-елементи, що «підключені до стилю», змінюються разом.</div>
-<div class="split">
-<div class="shot"><div class="im"><img src="img/style-01-panel-empty.png" alt="Style порожня"></div><div class="cap"><span class="tag t-do">ДО</span>Лише Add Style.</div></div>
-<div class="shot"><div class="im"><img src="img/style-02-panel.png" alt="Style панель"></div><div class="cap"><span class="tag t-act">ДІЯ</span>Add Style → параметри Line, Thin Line, Accent Line, Ring Line Scale, Font Size, Text Padding, Arrow, Dot, Pattern; Font, Line / Text / Fill Material; <b>Apply Style</b>; <b>Selected: Style / Own</b>.</div></div></div>
-<div class="shot"><div class="im"><img src="img/style-03-changed.jpg" alt="Стиль змінено"></div><div class="cap"><span class="tag t-res">РЕЗУЛЬТАТ</span>Після зміни Line / Font Size виноска перемальована (лінія тонша, текст дрібніший) — без роботи з самим Callout.</div></div>
-<ol class="steps"><li>Додай <code>HUD_Style</code> один раз на сцену.</li><li>Зміни параметри.</li><li><b>Apply Style</b> — підключає всі HUD-елементи сцени (лічильник «Styled modifiers»).</li><li>Для окремого елемента — <b>Own</b> (власні значення замість стилю), <b>Style</b> — назад.</li></ol>
-<p><b>Пресети стилю.</b> Над параметрами — випадний список і кнопки: застосувати (іконка імпорту), зберегти (+), видалити (кошик), відкрити папку. У пресет потрапляють усі параметри стилю, <b>шрифт і матеріали</b> (за іменем). Вибір у списку одразу застосовує стиль до сцени і роздає шрифт та матеріали елементам, як <b>Apply Style</b>. Якщо в сцені ще немає HUD Style, він додається сам, тож у новій сцені досить вибрати пресет. Шрифт, якого немає у файлі, підвантажується за збереженим шляхом; матеріал, якого немає, шукається в бібліотеці аддона; що не знайдено, показується в повідомленні. Видалений пресет переноситься в підпапку <code>_deleted</code>. Файли лежать у <code>scripts/presets/rost_hud_style</code> профілю Blender (або в <code>Style_Presets</code> власної папки з Preferences); на інший ПК їх можна перенести копіюванням цієї папки.</p>
-<div class="shot"><div class="im"><img src="img/style-05-presets.png" alt="HUD Style: пресети"></div><div class="cap"><span class="tag t-act">ДІЯ</span>Угорі панелі HUD Style: список пресетів і кнопки застосувати, зберегти (+), видалити, відкрити папку. Нижче параметри стилю, шрифт, матеріали, <b>Apply Style</b> і перемикач <b>Selected: Style / Own</b>.</div></div>
-<p><b>Що саме перекриває стиль.</b> У розділах <b>HUD Callout</b> і <b>HUD Style</b> під активним об'єктом є блок <b>Style</b>. Кнопки <b>Style / Own</b> вгорі вмикають або вимикають стиль для всього обʼєкта, кнопка <b>Style</b> у кожному блоці (Callout Label, Ring…) — лише для цього блока. Поки стиль увімкнено, входи, якими він керує, показані <b>сірими</b>: значення береться зі стилю (написано, з якого параметра), редагувати його в елементі не можна. Кільцева товщина (Thickness у Ring) не блокується, а множиться на <b>Ring Line Scale</b>. Шрифт і матеріали віддаються кнопкою Apply Style, тому теж сірі. Список входів читається з вузлів групи, тож він завжди збігається з тим, що реально працює. <b>Leader Gap</b> більше не залежить від стилю: це відстань, на якій лідер відходить від кільця таргета (0 = лідер торкається кільця), і вона завжди своя. У сценах, створених раніше, групи треба оновити кнопкою <b>Update HUD from Library</b>, інакше Leader Gap ще керується параметром Text Gap зі стилю (у блоці Style він буде сірим).</p>
-<div class="shot"><div class="im"><img src="img/style-04-block.png" alt="Блок Style на обʼєкті"></div><div class="cap"><span class="tag t-res">РЕЗУЛЬТАТ</span>Блок <b>Style</b> у панелі HUD Callout при увімкненому стилі: входи, якими керує стиль, сірі і підписані джерелом (наприклад «Font Size: 8 ← Style»); <b>Leader Gap</b> лишається вільним.</div></div>
-<div class="unv">Не перевірено: підвантаження шрифту й матеріалу в чистій сцені з іншого файлу.</div>
+<h3 id="style">Пресети HUD (замість HUD Style)</h3>
+<p>Однаковий блок <b>Preset (look only)</b> є в HUD Callout, HUD Measure і HUD FUI. Пресет — це <b>тільки вигляд і кількість елементів</b>. Анімація (Timing, ключі, кадри, тривалості, обертання), текст, виміряні значення й орієнтація в пресет не пишуться і з нього не читаються, навіть якщо вони є у старому файлі. Анімація копіюється лише разом з обʼєктом (Shift+D).</p>
+<ol class="steps"><li>Виділи елемент (або його Root / Label) і натисни <b>Save</b>. У діалозі написано, з якого обʼєкта береться вигляд.</li><li>Вибери пресет у списку і натисни <b>Apply</b>: зміняться лише виділені елементи. Наявні кільця зберігають свої ключі, нове кільце бере таймінг останнього, зайве зникає разом зі своїми ключами.</li><li><b>Apply to All with this preset</b> оновлює всі елементи сцени, зроблені цим пресетом.</li></ol>
+<p><b>Старі сцени з HUD Style.</b> Якщо елемент підключений до старого стилю, у панелі зʼявиться червоне попередження і кнопка <b>Convert old HUD Style</b>: значення стилю записуються в самі елементи, вигляд не змінюється. Apply робить це для виділених елементів сам.</p>
 
 <h3 id="callout">HUD Callout</h3>
 <div class="what"><b class="t">Що це</b>Виноска: кільце на деталі + лінія-лідер + текстова мітка. Може вирізати отвір в обʼєкті під кільцем (Cutout) або робити його «рентгеном».</div>
@@ -325,7 +317,7 @@ td:first-child{white-space:nowrap}
 <tr><td>Hole Opacity</td><td>Непрозорість «дна» отвору (у тесті 0).</td></tr>
 <tr><td>Ghost</td><td>Видимість напівпрозорого «скла» на місці прорізаного (у тесті 1.0).</td></tr>
 <tr><td>Add to Selected</td><td>Підключає виділені деталі до отвору (змінює матеріали на копії); ✕ — прибирає; ↻ — оновлює. Рядок знизу показує кількість прорізаних матеріалів.</td></tr>
-<tr><td>Presets</td><td>Список, Apply / Save, 📁 — відкрити папку. <b>Keep Start</b> зберігає Start Frame, <b>Keep Text</b> — текст мітки.</td></tr>
+<tr><td>Preset (look only)</td><td>Список, Apply, Save, Apply to All, 📁 — відкрити папку. Анімація і текст не змінюються.</td></tr>
 <tr><td>Update HUD from Library</td><td>Тепер це окрема кнопка вгорі вкладки Rost Tools, над усіма панелями. Оновлює з бібліотеки node-групи всіх HUD-інструментів (Callout, Cutout, Measure, Section, Volume Cut, FUI, Style) після змін у шаблонах. Light Rig, STEP Pipeline і Render Passes не чіпає.</td></tr></table></div></div>
 
 <h4>Шари кільця (Properties → Modifiers)</h4>
@@ -390,16 +382,16 @@ td:first-child{white-space:nowrap}
 <tr><td>Units, Show Unit, Decimals, Prefix</td><td>Metric (мм) або Imperial (дюйми), одиниця в підписі, знаки після коми, текст перед числом (наприклад <code>t = </code>).</td></tr>
 <tr><td>Use Label Point, Use Leader Point, Leader Line</td><td>Текст стає туди, де ручка <code>_Label</code>. Виноска йде від краю полиці до ручки <code>_Leader</code> (без Use Leader Point кінець виноски в середині розмірної лінії). Leader Line вимикає виноску.</td></tr>
 <tr><td>Custom Text, Text</td><td>Перемикач: вимкнено = число рахується з ручок (Units, Show Unit, Decimals, Prefix, Metric / Imperial); увімкнено = пишеш свій текст у полі Text. Символ <code>|</code> дає новий рядок (щоб отримати саму риску, пиши <code>||</code>), Line Spacing — міжрядковий інтервал.</td></tr>
-<tr><td>Shelf, Shelf Padding (мм)</td><td>Полиця під текстом, як у Callout. Padding — на скільки вона довша за текст з кожного боку (береться зі стилю HUD Style, якщо Use Style).</td></tr>
+<tr><td>Shelf, Shelf Padding (мм)</td><td>Полиця під текстом, як у Callout. Padding — на скільки вона довша за текст з кожного боку.</td></tr>
 <tr><td>Leader Style, Elbow (мм), Leader Gap (мм)</td><td>Straight — пряма виноска; Elbow — коротка горизонталь від полиці й далі пряма. Leader Gap — зазор перед кінцем виноски.</td></tr>
 <tr><td>Dimension Dashed, Extension Dashed, Leader Dashed</td><td>Пунктир окремо для розмірної (з тайлами й центральною лінією), виносних ліній і виноски. Dash (мм) і Dash Gap (мм) — довжина риски й проміжок, спільні для всіх.</td></tr>
-<tr><td>End Dots, Dot Size (мм)</td><td>Точки на кінцях виноски: на краю полиці й у ручці Leader. Розмір — зі стилю (Use Style).</td></tr>
+<tr><td>End Dots, Dot Size (мм)</td><td>Точки на кінцях виноски: на краю полиці й у ручці Leader.</td></tr>
 <tr><td>Face Camera, Flip Text, Text Rotation, Mirror Text X/Y/Z</td><td>Як в Angle і Diameter: підпис до камери, розворот на 180°, додатковий поворот, дзеркало.</td></tr>
 <tr><td>Use Points, Thickness (мм)</td><td>Вимкнути Use Points, щоб задати розмір числом без ручок.</td></tr>
 <tr><td>Preview Full, Start Frame, Duration, Use Out, Out Frame, Slide (мм)</td><td>Поява: стрілки в'їжджають до поверхонь (Slide — звідки), тягнуться лінії, потім проявляється текст. Out — те саме у зворотному порядку.</td></tr></table>
 <div class="shot"><div class="im"><img src="img/measure-06-thickness-custom.png" alt="Thickness: свій текст і пунктир"></div>
 <div class="cap"><span class="tag t-res">РЕЗУЛЬТАТ</span>Той самий інструмент зі своїм текстом у два рядки (<code>WALL 8|2 pcs</code>), прямою виноскою, пунктиром на всіх лініях і точками на кінцях виноски.</div></div>
-<div class="note">Лінії — плоскі стрічки (не труби), товщина ліній, довжина і ширина стрілок, шрифт і відступи беруться з <b>HUD Style</b>, якщо він є в сцені (Use Style). Новий Thickness підключається до стилю одразу. Не масштабуй Root і інструмент: розмір задають ручки.</div>
+<div class="note">Лінії — плоскі стрічки (не труби), товщина ліній, довжина і ширина стрілок, шрифт і відступи задаються в самому елементі або пресетом. Не масштабуй Root і інструмент: розмір задають ручки.</div>
 <div class="unv">Thickness перевірено на тестовій сцені (стінка 8 і 12 мм, курсор з поворотом, Auto/Inside/Outside, Offset з виносними, Imperial, поява й зникання, Update HUD from Library). Полиця, свій текст, пунктир, Elbow і точки перевірено візуально. Face Camera і Mirror Text перевірено лише на відсутність помилок, не візуально. На реальних сценах EXM (Library Override) ще не запускався.</div>
 
 <h3 id="section">HUD Section</h3>
@@ -432,7 +424,7 @@ td:first-child{white-space:nowrap}
 <div>
 <ol class="steps">
 <li>Курсор в центр різака. Кнопка форми: <b>Sphere</b>, <b>Box</b>, <b>Cylinder</b> або іконка Custom (спершу зроби активним закритий меш-різак).</li>
-<li>Пресети різака працюють як у Section (список, ⤓, 🗑, тека; стандартна тека <code>rost_hud_volcut</code>).</li>
+<li>Пресети різака працюють як у Section (список, ⤓, 🗑, тека; стандартна тека <code>rost_hud_volumecut</code>).</li>
 <li>Радіус / розміри — у параметрах; різак можна рухати як звичайний обʼєкт.</li>
 <li>Різак активний + деталі виділені → <b>Add to Selected</b>.</li>
 <li><b>Cut Outside (keep inside)</b> — міняє: вирізати всередині чи лишити тільки те, що в різаку.</li></ol></div></div>
@@ -465,7 +457,7 @@ td:first-child{white-space:nowrap}
 <tr><td>Counter</td><td>Лічильник чисел з Prefix / Suffix, режимом, кількістю цифр.</td></tr>
 <tr><td>Bars / Sliders</td><td>Bar, Segments, Equalizer, Slider.</td></tr>
 <tr><td>Preview All: On / Off</td><td>Показати всі HUD-елементи повністю (Preview Full) або повернути анімацію.</td></tr>
-<tr><td>Timing: Static / Animated / Keyed</td><td>Режим появи для всіх HUD-елементів сцени, див. розділ «HUD Timing» нижче.</td></tr>
+<tr><td>Timing: Static / Animated / Keyed</td><td>Режим появи для виділених HUD-елементів, див. розділ «HUD Timing» нижче.</td></tr>
 <tr><td>Face Camera / ✕</td><td>Constraint Copy Rotation до камери сцени на виділених; ✕ — прибрати.</td></tr></table></div></div>
 <div class="shot"><div class="im"><img src="img/fui-01-all.jpg" alt="Усі FUI">
 <span class="mk" style="left:38%;top:78%">1</span><span class="mk" style="left:24%;top:20%">2</span><span class="mk" style="left:72%;top:26%">3</span><span class="mk" style="left:78%;top:44%">4</span></div>
@@ -480,7 +472,7 @@ td:first-child{white-space:nowrap}
 <tr><td>Animated</td><td>Як раніше: поява за <b>Start Frame</b> і <b>Duration</b>, зникання за <b>Use Out</b> / <b>Out Frame</b> / <b>Out Duration</b>.</td></tr>
 <tr><td>Keyed</td><td>Кадр береться зі слайдера <b>Animation</b> (0–2): <b>0 → 1</b> — поява, <b>1 → 2</b> — зникання (потрібен Use Out). Ставиш ключі на Animation, як на Anim Progress у GN_Curve_Seq_Anim.</td></tr></table>
 <ol class="steps">
-<li>У панелі HUD Callout / Measure / FUI знайди блок <b>Timing</b>: кнопки <b>Static / Animated / Keyed</b> перемикають усі HUD-елементи сцени.</li>
+<li>У панелі HUD Callout / Measure / FUI знайди блок <b>Timing</b>: кнопки <b>Static / Animated / Keyed</b> перемикають лише виділені HUD-елементи (усі: спершу натисни A).</li>
 <li>Для окремого елемента: у тому ж блоці зʼявляються <b>Timing</b> і <b>Animation</b> його модифікаторів (Callout має кілька: Ring, Label).</li>
 <li><b>Порядок появи і зникання</b>: виділи кілька елементів → <b>Stagger</b>. Start Frame і Out Frame зсуваються за порядком імен; Step In / Step Out — крок у кадрах, Reverse Appear / Reverse Disappear — зворотний порядок.</li></ol>
 <div class="note">Режим додається автоматично до груп бібліотеки при створенні елемента (файли бібліотеки не змінюються). Старі елементи в сценах отримують Timing = Animated, поведінка не змінюється. Підміняється лише кадр сцени; обертання й пульсація (за секундами) йдуть у реальному часі.</div>
@@ -624,7 +616,7 @@ td:first-child{white-space:nowrap}
 
 <h2 id="textreveal">6в. Text Reveal</h2>
 <div class="what"><b class="t">Що це</b>Geometry Nodes-асет для появи та зникнення тексту по буквах, словах, рядках або одразу весь. Аддон додає його в сцену і зберігає налаштування як <b>пресети</b>, що працюють у будь-якому проєкті.</div>
-<div class="note">Група нод <b>Text Reveal</b> входить в аддон (<code>library/TextReveal.blend</code>), нічого налаштовувати не треба. Якщо в одній з ваших бібліотек асетів (Preferences → File Paths) є своя група <b>Text Reveal</b>, спочатку береться вона.</div>
+<div class="note">Група нод <b>Text Reveal</b> входить в аддон (<code>library/TextReveal.blend</code>), нічого налаштовувати не треба. Бібліотеки асетів аддон не переглядає.</div>
 <div class="row">
 <div class="shot"><div class="im"><img src="img/tr-01-panel.png" alt="Панель Text Reveal Presets"></div><div class="cap"><span class="tag t-do">ПАНЕЛЬ</span>Add Text Reveal, список пресетів і кнопки Apply, Save, Delete, Folder.</div></div>
 </div>
@@ -636,7 +628,7 @@ td:first-child{white-space:nowrap}
 <li>Виберіть <b>Unit</b> (Character / Word / Line / All), <b>Order</b> (Forward / Reverse / Center Out / Edges In / Random) та <b>Ease</b>.</li>
 <li>Комбінуйте ефекти: <b>Fade</b>, <b>Scale</b>, <b>Grow From</b>, <b>Slide</b>, <b>Rotate</b>, <b>Bounce</b>. <b>Anchor</b> задає опорну точку; <b>Anchor Per Unit</b> переносить її на кожне слово чи рядок.</li></ol>
 <h3>Пресети</h3>
-<p>Коли активний об'єкт з Text Reveal, у панелі є список пресетів і кнопки <b>Apply</b>, <b>Save</b>, <b>Delete</b>, <b>Folder</b>. Вибір у списку одразу застосовує пресет до активного та всіх виділених об'єктів з Text Reveal. <b>Save</b> зберігає вигляд, тайминг, шрифт і матеріал; текст і Start / Out Frame — лише якщо позначити їх у діалозі. Видалені пресети переносяться в папку <code>_deleted</code>.</p>
+<p>Коли активний об'єкт з Text Reveal, у панелі є список пресетів і кнопки <b>Apply</b>, <b>Save</b>, <b>Delete</b>, <b>Folder</b>. Вибір у списку одразу застосовує пресет до активного та всіх виділених об'єктів з Text Reveal. <b>Save</b> зберігає вигляд, тайминг, шрифт і матеріал; текст — лише якщо позначити його в діалозі, а Start / Out Frame не зберігаються ніколи. Видалені пресети переносяться в папку <code>_deleted</code>.</p>
 <p>Комплектні пресети: Typewriter Fast, Rise Fade Words, Rise From Baseline Lines, Bounce Pop Letters, Flip In Words, Spin Zoom Letters 3D, Wipe Left To Right, Scatter Fade, Center Out Pop.</p>
 <div class="note">Для <b>Fade</b> потрібен матеріал, що читає атрибут <code>hud_fade</code>. Стандартний <code>TextReveal_Fade</code> це вміє; якщо його немає у файлі, застосування пресета з ним створить його наново.</div>
 
@@ -672,7 +664,7 @@ td:first-child{white-space:nowrap}
 <tr><td>«Add a view layer named 'txt' first»</td><td>Створи view layer з назвою <code>txt</code> і натисни кнопку ще раз.</td></tr>
 <tr><td>Кнопки Add HUD пишуть «Library not found»</td><td>Перевір <b>HUD Library</b> у Preferences аддона.</td></tr>
 <tr><td>STEP Pipeline: «Report» падає (KeyError Lmax_mm)</td><td>Стара версія аддона. Постав версію з репозиторію.</td></tr>
-<tr><td>Символ «·» не відображається в підписі</td><td>У Bfont Regular і Artifakt Element Thin він є; перевір, який шрифт стоїть у HUD Style → Font.</td></tr>
+<tr><td>Символ «·» не відображається в підписі</td><td>У Bfont Regular і Artifakt Element Thin він є; перевір, який шрифт стоїть в елементі (Font).</td></tr>
 <tr><td>Кнопка Run не працює / скрипт не знайдено</td><td>STEP Pipeline очікує <code>library\EXM_Pipeline</code> в аддоні (або папку, вказану в Preferences) і аддон CADder; без них панель порожня.</td></tr></table>
 
 <h2 id="unv">Що не вдалося перевірити</h2>

@@ -14,7 +14,7 @@ from bpy.props import BoolProperty, StringProperty, EnumProperty
 
 KIND = "TEXT"
 REQUIRED = ("Unit Duration", "Delay", "Ease")
-FRAME_INPUTS = ("Start Frame", "Out Frame")      # project specific: saved only on request
+FRAME_INPUTS = ("Start Frame", "Out Frame", "Timing", "Animation")   # when it plays: never in a preset
 TEXT_INPUTS = ("Text",)                          # content: saved only on request
 FADE_MAT = "TextReveal_Fade"
 
@@ -86,13 +86,13 @@ def _items(self, context):
     return _cache
 
 
-def capture(md, name, include_text=False, include_frames=False):
+def capture(md, name, include_text=False):
     _, _hud_sock, _, _hud_ser, _hud_inputs, _ = _pkg()
     data = {"version": 1, "kind": KIND, "name": name, "blender": bpy.app.version_string, "inputs": {}}
     for it in _hud_inputs(md.node_group):
         if it.name in TEXT_INPUTS and not include_text:
             continue
-        if it.name in FRAME_INPUTS and not include_frames:
+        if it.name in FRAME_INPUTS:
             continue
         s = _hud_sock(md, it.identifier)
         if s is None:
@@ -198,7 +198,7 @@ def apply_data(mods, data):
     for md in mods:
         ids = _hud_ids(md.node_group)
         for nm, e in data.get("inputs", {}).items():
-            if nm not in ids:
+            if nm not in ids or nm in FRAME_INPUTS:
                 continue
             v = e.get("value")
             if isinstance(v, dict) and "__id__" in v:
@@ -256,44 +256,10 @@ _lib_path = [None]
 
 
 def find_library():
-    """The .blend that holds the Text Reveal group: first in this file, then in the asset libraries of the
-    Preferences (the KineticTypography library), looking two folder levels deep."""
-    p = _lib_path[0]
-    if p and os.path.isfile(p):
-        return p
-    roots = []
-    try:
-        for al in bpy.context.preferences.filepaths.asset_libraries:
-            if al.path:
-                roots.append(bpy.path.abspath(al.path))
-    except Exception:
-        pass
-    for root in roots:
-        if not os.path.isdir(root):
-            continue
-        base = root.rstrip("\\/").count(os.sep)
-        for dp, dn, fn in os.walk(root):
-            if dp.count(os.sep) - base >= 2:
-                dn[:] = []
-            if "_backup" in dp or dp.endswith("_deleted"):
-                continue
-            for f in sorted(fn):
-                if not f.lower().endswith(".blend"):
-                    continue
-                fp = os.path.join(dp, f)
-                try:
-                    with bpy.data.libraries.load(fp, link=False) as (src, dst):
-                        if GROUP in src.node_groups:
-                            _lib_path[0] = fp
-                            return fp
-                except Exception:
-                    pass
-    # fallback: the copy shipped inside the addon (the user's own library above takes priority)
+    """The .blend that holds the Text Reveal group: the copy shipped inside the addon. Asset libraries are
+    deliberately not scanned: opening every .blend there downloads it from cloud drives and freezes Blender."""
     fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "library", "TextReveal.blend")
-    if os.path.isfile(fp):
-        _lib_path[0] = fp
-        return fp
-    return None
+    return fp if os.path.isfile(fp) else None
 
 
 def get_group():
@@ -355,8 +321,6 @@ class ROSTTR_OT_preset_save(bpy.types.Operator):
     preset_name: StringProperty(name="Name", default="My Text Preset")
     include_text: BoolProperty(name="Include the text", default=False,
                                description="Save the text string too (off: a preset keeps only the look and timing)")
-    include_frames: BoolProperty(name="Include Start / Out Frame", default=False,
-                                 description="Save the absolute frames too (they depend on the shot)")
 
     @classmethod
     def poll(cls, context):
@@ -367,6 +331,11 @@ class ROSTTR_OT_preset_save(bpy.types.Operator):
         if cur and cur != "NONE":
             self.preset_name = cur
         return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        self.layout.label(text="From: " + context.active_object.name, icon='EXPORT')
+        self.layout.prop(self, "preset_name")
+        self.layout.prop(self, "include_text")
 
     def execute(self, context):
         md = tr_mod(context.active_object)
@@ -381,7 +350,7 @@ class ROSTTR_OT_preset_save(bpy.types.Operator):
         p = os.path.join(d, name + ".json")
         existed = os.path.exists(p)
         with open(p, "w", encoding="utf-8") as f:
-            json.dump(capture(md, name, self.include_text, self.include_frames), f, ensure_ascii=False, indent=2)
+            json.dump(capture(md, name, self.include_text), f, ensure_ascii=False, indent=2)
         _set_enum(context, name)
         self.report({'INFO'}, ("Overwritten: " if existed else "Saved: ") + name)
         return {'FINISHED'}

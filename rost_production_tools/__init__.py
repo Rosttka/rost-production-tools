@@ -1443,6 +1443,7 @@ class OBJECT_PT_RossToolsPanel(bpy.types.Panel):
 # HUD CALLOUT (v3.0)
 # ==============================================================================
 import os, re, json, time
+from . import hud_look
 
 HUD_LIB_DEFAULT = os.path.join(LIB_DIR, "HUD", "HUD_Elements.blend")
 HUD_TEMPLATE_COLL = "HUD_Callout"
@@ -1453,7 +1454,6 @@ HUD_SETTINGS = "GN_HUD_CalloutSettings"
 HUD_SETTINGS_MOD = "Callout Settings"
 HUD_CUTOUT_SHADER = "HUD_Cutout"
 HUD_GROUPS = (HUD_RING, HUD_LABEL, HUD_SETTINGS)
-HUD_FRAME_KEYS = {"Start Frame", "Out Frame"}
 HUD_ID_COLLS = {
     "NodeSocketMaterial": "materials", "NodeSocketObject": "objects",
     "NodeSocketCollection": "collections", "NodeSocketFont": "fonts",
@@ -1476,9 +1476,9 @@ def hud_lib_path(context):
 
 
 HUD_PRESET_STD = {"CALLOUT": "rost_hud_callout", "SECTION": "rost_hud_section", "VOLCUT": "rost_hud_volumecut",
-                  "STYLE": "rost_hud_style", "TEXT": "rost_text_reveal"}
+                  "ELEMENT": "rost_hud_elements", "TEXT": "rost_text_reveal"}
 HUD_PRESET_SEED = {"CALLOUT": "Callout_Presets", "SECTION": "Section_Presets", "VOLCUT": "VolumeCut_Presets",
-                   "STYLE": "Style_Presets", "TEXT": "TextReveal_Presets"}
+                   "ELEMENT": "Element_Presets", "TEXT": "TextReveal_Presets"}
 
 
 def hud_preset_std_dir(context, kind):
@@ -1684,19 +1684,10 @@ def hud_ring_mods(obj):
 
 
 def hud_get_callout(context):
-    ob = context.active_object
+    """The Callout of the active object (the tool, its Root or its Label); otherwise the one picked in the panel."""
+    ob = hud_look.active_elem(context)
     if hud_is_callout(ob):
         return ob
-    if ob is not None and ob.type == 'EMPTY':
-        for o in context.scene.objects:
-            if not hud_is_callout(o):
-                continue
-            for m in o.modifiers:
-                if hud_kind(m) != HUD_LABEL:
-                    continue
-                for it in _hud_inputs(m.node_group):
-                    if it.socket_type == 'NodeSocketObject' and _hud_get(m, it.identifier) == ob:
-                        return o
     c = getattr(context.scene, "hud_callout", None)
     return c if hud_is_callout(c) else None
 
@@ -1751,11 +1742,10 @@ def _hud_iface_sig(g):
 
 
 def _hud_dedupe(before):
-    """Merges duplicates after loading from the library.
-    Regular data: the local copy is kept.
-    HUD node groups: if the parameter set differs (a newer version in the library), the library one wins,
-    and modifier values are carried over by parameter name."""
-    hud_names = set(HUD_GROUPS) | {HUD_CUTOUT_SHADER}
+    """Merges duplicates after loading from the library: the LOCAL copy always wins, so adding or applying something
+    never changes the elements that are already in the file (their Timing / Animation inputs and keys live in the local
+    groups). Values of what was just loaded are carried over by input name. Newer groups come only with
+    Update HUD from Library."""
     for cname in ("node_groups", "materials", "fonts", "images"):
         coll = getattr(bpy.data, cname)
         for idb in list(coll):
@@ -1765,36 +1755,15 @@ def _hud_dedupe(before):
             if b == idb.name or b not in before[cname]:
                 continue
             old = coll[b]
-            if cname == "node_groups" and b in hud_names and _hud_iface_sig(old) != _hud_iface_sig(idb):
-                saved = []
-                for o in bpy.data.objects:
-                    for m in o.modifiers:
-                        if m.type == 'NODES' and m.node_group == old:
-                            vals = {}
-                            for it in _hud_inputs(old):
-                                try:
-                                    vals[it.name] = _hud_get(m, it.identifier)
-                                except Exception:
-                                    pass
-                            saved.append((o, m.name, vals))
-                old.user_remap(idb)
-                coll.remove(old)
-                idb.name = b
-                ids = {it.name: it.identifier for it in _hud_inputs(idb)}
-                for o, mn, vals in saved:
-                    m = o.modifiers.get(mn)
-                    if not m:
-                        continue
-                    for k, v in vals.items():
-                        if k in ids:
-                            try:
-                                _hud_set(m, ids[k], v)
-                            except Exception:
-                                pass
-                continue
+            mig = None
+            if cname == "node_groups" and idb.bl_idname == 'GeometryNodeTree':
+                mods = [m for o in bpy.data.objects for m in o.modifiers if m.type == 'NODES' and m.node_group == idb]
+                if mods:
+                    mig = _hud_migrate_begin(idb, old, mods)
             idb.user_remap(old)
+            if mig is not None:
+                _hud_migrate_end(mig, old)
             coll.remove(idb)
-
 
 
 def _hud_load(context, collections=(), node_groups=()):
@@ -1840,10 +1809,11 @@ def hud_ensure_template(context):
 
 
 def hud_ensure_groups(context):
-    # Always compare with the library: missing ones are added, outdated ones (different parameter set) are updated in _hud_dedupe
-    if _hud_is_lib_file(context):
+    # Only what the file does not have yet. Existing groups are never replaced here (see _hud_dedupe)
+    missing = tuple(g for g in HUD_GROUPS + (HUD_CUTOUT_SHADER,) if g not in bpy.data.node_groups)
+    if not missing or _hud_is_lib_file(context):
         return None
-    _, err = _hud_load(context, node_groups=HUD_GROUPS + (HUD_CUTOUT_SHADER,))
+    _, err = _hud_load(context, node_groups=missing)
     return err
 
 
@@ -2063,24 +2033,6 @@ def _hud_target_mats(context):
 
 
 # ---------------------------------------------------------------- presets --
-_hud_preset_cache = []
-
-
-def _hud_preset_items(self, context):
-    global _hud_preset_cache
-    d = hud_presets_dir(context)
-    items = []
-    if os.path.isdir(d):
-        for f in sorted(os.listdir(d), key=str.lower):
-            if f.lower().endswith(".json"):
-                n = f[:-5]
-                items.append((n, n, ""))
-    if not items:
-        items = [("NONE", "— no presets —", "")]
-    _hud_preset_cache = items
-    return items
-
-
 def _hud_ser(v):
     if isinstance(v, bpy.types.ID):
         return {"__id__": type(v).__name__, "name": v.name}
@@ -2090,84 +2042,6 @@ def _hud_ser(v):
         return [float(x) for x in v]
     except Exception:
         return str(v)
-
-
-def hud_preset_data(callout, name):
-    data = {"version": 1, "name": name, "blender": bpy.app.version_string, "modifiers": []}
-    for m in callout.modifiers:
-        k = hud_kind(m)
-        if not k:
-            continue
-        e = {"name": m.name, "group": k, "show_viewport": m.show_viewport,
-             "show_render": m.show_render, "inputs": {}}
-        for it in _hud_inputs(m.node_group):
-            s = _hud_sock(m, it.identifier)
-            if s is None:
-                continue
-            e["inputs"][it.name] = {"type": it.socket_type, "value": _hud_ser(s.value)}
-        data["modifiers"].append(e)
-    return data
-
-
-def _hud_start(values):
-    v = [x for x in values if isinstance(x, (int, float))]
-    return min(v) if v else None
-
-
-def hud_apply_preset(context, callout, data, keep_start, keep_text):
-    old_label, old_text, cur_starts = None, None, []
-    for m in callout.modifiers:
-        k = hud_kind(m)
-        if not k:
-            continue
-        ids = _hud_ids(m.node_group)
-        if "Start Frame" in ids:
-            cur_starts.append(_hud_get(m, ids["Start Frame"]))
-        if k == HUD_LABEL:
-            old_label = _hud_get(m, ids.get("Label"))
-            old_text = _hud_get(m, ids.get("Text"))
-    pre_starts = [e["inputs"].get("Start Frame", {}).get("value") for e in data["modifiers"]]
-    a, b = _hud_start(cur_starts), _hud_start(pre_starts)
-    delta = (a - b) if (keep_start and a is not None and b is not None) else 0.0
-
-    for m in [m for m in callout.modifiers if hud_kind(m)]:
-        callout.modifiers.remove(m)
-
-    for e in data["modifiers"]:
-        g = bpy.data.node_groups.get(e["group"])
-        if g is None:
-            continue
-        m = callout.modifiers.new(e["name"], 'NODES')
-        m.node_group = g
-        m.show_viewport = e.get("show_viewport", True)
-        m.show_render = e.get("show_render", True)
-        ids = _hud_ids(g)
-        for nm, info in e["inputs"].items():
-            if nm not in ids:
-                continue
-            v = info["value"]
-            if isinstance(v, dict) and "__id__" in v:
-                if nm == "Label":
-                    continue
-                coll = getattr(bpy.data, HUD_ID_COLLS.get(info["type"], ""), None)
-                v = coll.get(v["name"]) if coll is not None else None
-                if v is None:
-                    continue
-            if nm == "Text" and keep_text:
-                continue
-            if nm in HUD_FRAME_KEYS and isinstance(v, (int, float)):
-                v = v + delta
-            _hud_set(m, ids[nm], v)
-        if e["group"] == HUD_LABEL:
-            if old_label is not None and "Label" in ids:
-                _hud_set(m, ids["Label"], old_label)
-            if keep_text and old_text is not None and "Text" in ids:
-                _hud_set(m, ids["Text"], old_text)
-
-    con = callout.constraints.get("Align to Camera")
-    cam = con.target if (con and con.target) else context.scene.camera
-    hud_setup_align(callout, cam)
-    hud_refresh_callout(callout)
 
 
 # -------------------------------------------------------------- operators --
@@ -2261,103 +2135,6 @@ class HUD_OT_cutout_refresh(bpy.types.Operator):
         cos = [co] if co else [o for o in bpy.data.objects if hud_is_callout(o)]
         n = sum(hud_refresh_callout(c) for c in cos)
         self.report({'INFO'}, f"Holes updated: {n}")
-        return {'FINISHED'}
-
-
-class HUD_OT_preset_save(bpy.types.Operator):
-    """Save the ring stack, label and settings of the active Callout as a preset"""
-    bl_idname = "hud.preset_save"
-    bl_label = "Save Preset"
-
-    preset_name: bpy.props.StringProperty(name="Name", default="My Callout")
-
-    @classmethod
-    def poll(cls, context):
-        return hud_get_callout(context) is not None
-
-    def invoke(self, context, event):
-        cur = context.scene.hud_preset
-        if cur and cur != "NONE":
-            self.preset_name = cur
-        return context.window_manager.invoke_props_dialog(self)
-
-    def execute(self, context):
-        name = re.sub(r'[\\/:*?"<>|]', "_", self.preset_name).strip()
-        if not name:
-            return {'CANCELLED'}
-        d = hud_presets_dir(context)
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, name + ".json")
-        existed = os.path.exists(p)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(hud_preset_data(hud_get_callout(context), name), f, ensure_ascii=False, indent=2)
-        context.scene.hud_preset = name
-        self.report({'INFO'}, ("Overwritten: " if existed else "Saved: ") + name)
-        return {'FINISHED'}
-
-
-class HUD_OT_preset_apply(bpy.types.Operator):
-    """Apply the preset to the selected Callouts (position, rotation and label stay)"""
-    bl_idname = "hud.preset_apply"
-    bl_label = "Apply"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    @classmethod
-    def poll(cls, context):
-        return context.scene.hud_preset not in ("", "NONE") and hud_get_callout(context) is not None
-
-    def execute(self, context):
-        sc = context.scene
-        p = os.path.join(hud_presets_dir(context), sc.hud_preset + ".json")
-        if not os.path.exists(p):
-            self.report({'ERROR'}, "Preset file not found")
-            return {'CANCELLED'}
-        with open(p, encoding="utf-8") as f:
-            data = json.load(f)
-        hud_ensure_groups(context)
-        targets = [o for o in context.selected_objects if hud_is_callout(o)] or [hud_get_callout(context)]
-        for c in targets:
-            hud_apply_preset(context, c, data, sc.hud_keep_start, sc.hud_keep_text)
-        self.report({'INFO'}, f"Preset \"{sc.hud_preset}\" → {len(targets)} Callout")
-        return {'FINISHED'}
-
-
-class HUD_OT_preset_delete(bpy.types.Operator):
-    """Remove a preset (the file is moved to Callout_Presets/_deleted)"""
-    bl_idname = "hud.preset_delete"
-    bl_label = "Delete Preset"
-
-    @classmethod
-    def poll(cls, context):
-        return context.scene.hud_preset not in ("", "NONE")
-
-    def invoke(self, context, event):
-        return context.window_manager.invoke_confirm(self, event)
-
-    def execute(self, context):
-        d = hud_presets_dir(context)
-        name = context.scene.hud_preset
-        src = os.path.join(d, name + ".json")
-        if os.path.exists(src):
-            dd = os.path.join(d, "_deleted")
-            os.makedirs(dd, exist_ok=True)
-            os.replace(src, os.path.join(dd, f"{name}_{time.strftime('%Y%m%d_%H%M%S')}.json"))
-        self.report({'INFO'}, f"Preset \"{name}\" moved to _deleted")
-        return {'FINISHED'}
-
-
-class HUD_OT_preset_folder(bpy.types.Operator):
-    """Open the presets folder"""
-    bl_idname = "hud.preset_folder"
-    bl_label = "Open Presets Folder"
-
-    def execute(self, context):
-        d = hud_presets_dir(context)
-        os.makedirs(d, exist_ok=True)
-        try:
-            os.startfile(d)
-        except Exception:
-            bpy.ops.wm.path_open(filepath=d)
         return {'FINISHED'}
 
 
@@ -2584,7 +2361,7 @@ class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
                         col.prop(s, "value", text=txt)
 
         if co is not None:
-            sty_draw_object(L, context, co)
+            hud_look.draw_look(L, context, co)
 
         b = L.box()
         b.label(text="Cutout / X-Ray", icon='MOD_BOOLEAN')
@@ -2599,19 +2376,7 @@ class OBJECT_PT_RossHUDPanel(bpy.types.Panel):
         else:
             b.label(text="Make a Callout active", icon='INFO')
 
-        b = L.box()
-        b.label(text="Presets", icon='PRESET')
-        r = b.row(align=True)
-        r.prop(sc, "hud_preset", text="")
-        r.operator("hud.preset_folder", text="", icon='FILE_FOLDER')
-        r.operator("hud.preset_delete", text="", icon='TRASH')
-        r = b.row(align=True)
-        r.scale_y = 1.2
-        r.operator("hud.preset_apply", icon='IMPORT')
-        r.operator("hud.preset_save", text="Save", icon='EXPORT')
-        r = b.row(align=True)
-        r.prop(sc, "hud_keep_start", toggle=True)
-        r.prop(sc, "hud_keep_text", toggle=True)
+        hud_look.draw_presets(L, context, {"CALLOUT"})
 
         hud_draw_timing(L, context)
 
@@ -3137,25 +2902,6 @@ def thk_get(context):
     return None
 
 
-def _thk_apply_style(context, md):
-    """A new Thickness is connected to the scene HUD Style right away (if there is one)."""
-    st = getattr(context.scene, "hud_style", None)
-    ids = _hud_ids(md.node_group)
-    if st is None or not sty_is_style(st) or "HUD Style" not in ids:
-        return
-    sm = sty_mod(st)
-    sids = _hud_ids(sm.node_group)
-    _hud_set(md, ids["Use Style"], True)
-    _hud_set(md, ids["HUD Style"], st)
-    for k, targets in STY_PUSH.items():
-        v = _hud_get(sm, sids[k]) if k in sids else None
-        if v is None:
-            continue
-        for t in targets:
-            if t in ids:
-                _hud_set(md, ids[t], v)
-
-
 class HUD_OT_add_thickness(bpy.types.Operator):
     """Object Mode: a thickness dimension at the 3D cursor. A separate collection: Root + tool + handles A / B / Label. Cursor Z axis = normal of the dimension plane"""
     bl_idname = "hud.add_thickness"
@@ -3208,7 +2954,6 @@ class HUD_OT_add_thickness(bpy.types.Operator):
             _hud_set(md, ids[k], v)
         if "Start Frame" in ids:
             _hud_set(md, ids["Start Frame"], float(context.scene.frame_current))
-        _thk_apply_style(context, md)
         hud_timing_new([md.id_data])
         for o in context.selected_objects:
             o.select_set(False)
@@ -3438,6 +3183,10 @@ class OBJECT_PT_RossMeasurePanel(bpy.types.Panel):
                 if sck is not None:
                     col.prop(sck, "value", text=nm)
             _hud_text_anim_ui(box, md, ids)
+        _el = hud_look.active_elem(context)
+        if hud_look.kind_of(_el) in MEASURE_GROUPS:
+            hud_look.draw_look(L, context, _el)
+        hud_look.draw_presets(L, context, set(MEASURE_GROUPS))
         hud_draw_timing(L, context)
 
 
@@ -3468,7 +3217,7 @@ class RossToolsPreferences(bpy.types.AddonPreferences):
 
 
 # ------------------------------------------------------------------ auto-open HUD panel --
-_HUD_TOOL_KEYS = ("callout", "measure", "section", "volcut", "style", "fui")
+_HUD_TOOL_KEYS = ("callout", "measure", "section", "volcut", "fui")
 
 
 class _PanelProxy:
@@ -3489,20 +3238,13 @@ def _hud_tool_for(context):
             return "section"
         if vc_is_cutter(ob):
             return "volcut"
-        if sty_is_style(ob):
-            return "style"
         if hud_is_callout(ob):
             return "callout"
         if ob.type == 'EMPTY':
-            for o in context.scene.objects:
-                if not hud_is_callout(o):
-                    continue
-                for m in o.modifiers:
-                    if hud_kind(m) != HUD_LABEL:
-                        continue
-                    for it in _hud_inputs(m.node_group):
-                        if it.socket_type == 'NodeSocketObject' and _hud_get(m, it.identifier) == ob:
-                            return "callout"
+            r = hud_look.resolve(context, ob)
+            if r is not None and r != ob:
+                k = hud_look.kind_of(r)
+                return "callout" if k == "CALLOUT" else "measure" if k in MEASURE_GROUPS else "fui"
         fui = set(FUI_GROUPS[:-1])
         for m in ob.modifiers:
             if m.type == 'NODES' and m.node_group and _hud_base(m.node_group.name) in fui:
@@ -3561,7 +3303,6 @@ class OBJECT_PT_RossHUDTools(bpy.types.Panel):
                  ("measure", "HUD Measure", 'DRIVER_DISTANCE', OBJECT_PT_RossMeasurePanel),
                  ("section", "HUD Section", 'MOD_BOOLEAN', OBJECT_PT_RossSectionPanel),
                  ("volcut", "HUD Volume Cut", 'MESH_UVSPHERE', OBJECT_PT_RossVolumeCutPanel),
-                 ("style", "HUD Style", 'BRUSHES_ALL', OBJECT_PT_RossStylePanel),
                  ("fui", "HUD FUI", 'MOD_TIME', OBJECT_PT_RossFUIPanel))
         for key, label, icon, cls in items:
             head, body = self.layout.panel_prop(wm, "rost_open_" + key)
@@ -3574,7 +3315,7 @@ def _hud_autopanel_register():
     for k in _HUD_TOOL_KEYS:
         setattr(bpy.types.WindowManager, "rost_open_" + k, bpy.props.BoolProperty(default=False))
     for c in (OBJECT_PT_RossHUDPanel, OBJECT_PT_RossMeasurePanel, OBJECT_PT_RossSectionPanel,
-              OBJECT_PT_RossVolumeCutPanel, OBJECT_PT_RossStylePanel, OBJECT_PT_RossFUIPanel):
+              OBJECT_PT_RossVolumeCutPanel, OBJECT_PT_RossFUIPanel):
         c.poll = classmethod(lambda cls, ctx: False)      # hide the old separate panels; their content is in HUD Tools
     hs = bpy.app.handlers.depsgraph_update_post
     for h in list(hs):
@@ -3691,10 +3432,6 @@ hud_classes = (
     HUD_OT_cutout_add,
     HUD_OT_cutout_remove,
     HUD_OT_cutout_refresh,
-    HUD_OT_preset_save,
-    HUD_OT_preset_apply,
-    HUD_OT_preset_delete,
-    HUD_OT_preset_folder,
     HUD_OT_update_from_library,
     HUD_OT_deform_blur_fix,
     OBJECT_PT_RossHUDUpdatePanel,
@@ -3717,17 +3454,11 @@ def hud_register():
     S = bpy.types.Scene
     S.hud_callout = bpy.props.PointerProperty(
         name="Callout", type=bpy.types.Object, poll=lambda self, o: hud_is_callout(o))
-    S.hud_preset = bpy.props.EnumProperty(name="Preset", items=_hud_preset_items)
-    S.hud_keep_start = bpy.props.BoolProperty(
-        name="Keep Start", default=True,
-        description="Keep the current Start Frame (the preset is shifted, internal delays stay)")
-    S.hud_keep_text = bpy.props.BoolProperty(
-        name="Keep Text", default=True, description="Do not touch the label text")
 
 
 def hud_unregister():
     S = bpy.types.Scene
-    for p in ("hud_callout", "hud_preset", "hud_keep_start", "hud_keep_text"):
+    for p in ("hud_callout",):
         if hasattr(S, p):
             delattr(S, p)
     for cls in reversed(hud_classes):
@@ -5527,9 +5258,7 @@ def sec_unregister():
 # HUD STYLE (v3.6): one style per scene
 # ==============================================================================
 STY_LIB = "HUD_Style.blend"
-STY_COLL = "HUD_Style"
 STY_GN = "GN_HUD_Style"
-STY_HELPER = "HUD_StyleValue"
 # style -> element sockets (font/materials are distributed by the Apply Style button)
 STY_PUSH = {
     "Font": ("Font",),
@@ -5550,134 +5279,6 @@ def sty_mod(o):
         if m.type == 'NODES' and m.node_group and _hud_base(m.node_group.name) == STY_GN:
             return m
     return None
-
-
-def sty_is_style(o):
-    return o is not None and o.type == 'MESH' and sty_mod(o) is not None
-
-
-def sty_get(context):
-    o = context.active_object
-    if sty_is_style(o):
-        return o
-    o = getattr(context.scene, "hud_style", None)
-    if sty_is_style(o):
-        return o
-    return next((x for x in context.scene.objects if sty_is_style(x)), None)
-
-
-def sty_styled_mods(scene):
-    """All GN modifiers of the scene that have a Style input (i.e. styled HUD elements)."""
-    res = []
-    for o in scene.objects:
-        for m in o.modifiers:
-            if m.type == 'NODES' and m.node_group:
-                ids = _hud_ids(m.node_group)
-                if "HUD Style" in ids and "Use Style" in ids:
-                    res.append((o, m, ids))
-    return res
-
-
-def sty_apply(scene, style, push=True):
-    sm = sty_mod(style)
-    sids = _hud_ids(sm.node_group)
-    vals = {k: _hud_get(sm, sids[k]) for k in STY_PUSH if k in sids}
-    n = 0
-    for o, m, ids in sty_styled_mods(scene):
-        if _hud_get(m, ids["HUD Style"]) is None:      # first connection -> the style is enabled
-            _hud_set(m, ids["Use Style"], True)
-        _hud_set(m, ids["HUD Style"], style)
-        if push and _hud_get(m, ids["Use Style"]):
-            for k, targets in STY_PUSH.items():
-                v = vals.get(k)
-                if v is None:
-                    continue
-                for t in targets:
-                    if t in ids:
-                        _hud_set(m, ids[t], v)
-        o.update_tag()
-        n += 1
-    # Section wireframes take the line material
-    if push and vals.get("Line Material") is not None:
-        for o in scene.objects:
-            for w in sec_wire_mods(o):
-                wids = _hud_ids(w.node_group)
-                if "Material" in wids:
-                    _hud_set(w, wids["Material"], vals["Line Material"])
-    return n
-
-
-class HUD_OT_style_add(bpy.types.Operator):
-    """Add a HUD Style (one per scene) and connect all HUD elements to it"""
-    bl_idname = "hud.style_add"
-    bl_label = "Add Style"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    def execute(self, context):
-        ex = next((x for x in context.scene.objects if sty_is_style(x)), None)
-        if ex is not None:
-            context.scene.hud_style = ex
-            self.report({'INFO'}, f"The scene already has a style: {ex.name}")
-            return {'FINISHED'}
-        lib = sty_lib_path(context)
-        if not os.path.exists(lib):
-            self.report({'ERROR'}, f"Library not found: {lib}")
-            return {'CANCELLED'}
-        names = ("node_groups", "materials", "fonts", "images", "objects")
-        before = {n: set(x.name for x in getattr(bpy.data, n)) for n in names}
-        with bpy.data.libraries.load(lib, link=False) as (src, dst):
-            dst.collections = [STY_COLL] if STY_COLL in src.collections else []
-        _hud_dedupe(before)
-        coll = dst.collections[0] if dst.collections and dst.collections[0] else None
-        if coll is None:
-            self.report({'ERROR'}, "The library has no HUD_Style collection")
-            return {'CANCELLED'}
-        if coll.asset_data:
-            coll.asset_clear()
-        coll.use_fake_user = False
-        context.scene.collection.children.link(coll)
-        st = next((o for o in coll.objects if sty_is_style(o)), None)
-        context.scene.hud_style = st
-        n = sty_apply(context.scene, st, push=False)
-        self.report({'INFO'}, f"{st.name} added, elements connected: {n}")
-        return {'FINISHED'}
-
-
-class HUD_OT_style_apply(bpy.types.Operator):
-    """Connect all HUD elements of the scene to the style and distribute font/materials (where Use Style is on)"""
-    bl_idname = "hud.style_apply"
-    bl_label = "Apply Style"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    @classmethod
-    def poll(cls, context):
-        return sty_get(context) is not None
-
-    def execute(self, context):
-        n = sty_apply(context.scene, sty_get(context), push=True)
-        self.report({'INFO'}, f"Style applied to elements: {n}")
-        return {'FINISHED'}
-
-
-class HUD_OT_style_toggle_selected(bpy.types.Operator):
-    """Turn Use Style on/off on the selected HUD elements"""
-    bl_idname = "hud.style_toggle_selected"
-    bl_label = "Use Style on Selected"
-    bl_options = {'REGISTER', 'UNDO'}
-    state: bpy.props.BoolProperty(default=True)
-
-    def execute(self, context):
-        n = 0
-        for o in context.selected_objects:
-            for m in o.modifiers:
-                if m.type == 'NODES' and m.node_group:
-                    ids = _hud_ids(m.node_group)
-                    if "Use Style" in ids:
-                        _hud_set(m, ids["Use Style"], self.state)
-                        n += 1
-            o.update_tag()
-        self.report({'INFO'}, f"Use Style = {self.state}: modifiers {n}")
-        return {'FINISHED'}
 
 
 # ------------------------------------------------------------------------------
@@ -5726,190 +5327,6 @@ def sty_links(g):
     return res
 
 
-def sty_obj_mods(ob):
-    """GN modifiers of the object that can take the style: [(modifier, ids, links)]."""
-    res = []
-    if ob is None:
-        return res
-    for m in ob.modifiers:
-        if m.type == 'NODES' and m.node_group:
-            ids = _hud_ids(m.node_group)
-            if "Use Style" in ids and "HUD Style" in ids:
-                res.append((m, ids, sty_links(m.node_group)))
-    return res
-
-
-def sty_is_on(m, ids):
-    """The style is really in effect: Use Style is on and the style is connected."""
-    return bool(_hud_get(m, ids["Use Style"])) and _hud_get(m, ids["HUD Style"]) is not None
-
-
-def sty_link_mod(m, ids, style):
-    """Enable the style on one modifier: connect it, distribute the font and materials."""
-    sm = sty_mod(style)
-    sids = _hud_ids(sm.node_group)
-    _hud_set(m, ids["Use Style"], True)
-    _hud_set(m, ids["HUD Style"], style)
-    for k, targets in STY_PUSH.items():
-        v = _hud_get(sm, sids[k]) if k in sids else None
-        if v is None:
-            continue
-        for t in targets:
-            if t in ids:
-                _hud_set(m, ids[t], v)
-
-
-class HUD_OT_style_toggle_object(bpy.types.Operator):
-    """Turn HUD Style on/off for this object (for one block or for all)"""
-    bl_idname = "hud.style_toggle_object"
-    bl_label = "Style On / Own"
-    bl_options = {'REGISTER', 'UNDO'}
-    obj_name: bpy.props.StringProperty()
-    mod_name: bpy.props.StringProperty(description="Empty = all blocks of the object")
-    state: bpy.props.BoolProperty(default=True)
-
-    def execute(self, context):
-        ob = bpy.data.objects.get(self.obj_name)
-        if ob is None:
-            return {'CANCELLED'}
-        st = sty_get(context)
-        if self.state and st is None:
-            self.report({'WARNING'}, "The scene has no HUD Style: Add Style first")
-            return {'CANCELLED'}
-        n = 0
-        for m, ids, _links in sty_obj_mods(ob):
-            if self.mod_name and m.name != self.mod_name:
-                continue
-            if self.state:
-                sty_link_mod(m, ids, st)
-            else:
-                _hud_set(m, ids["Use Style"], False)
-            n += 1
-        ob.update_tag()
-        for a in context.screen.areas:
-            a.tag_redraw()
-        return {'FINISHED'}
-
-
-def _sty_fmt(v):
-    if v is None:
-        return "—"
-    if isinstance(v, float):
-        return f"{v:.4g}"
-    return getattr(v, "name", None) or str(v)
-
-
-def _sty_short(s):
-    return s.replace(" (mm)", "") if isinstance(s, str) else s
-
-
-def sty_draw_object(layout, context, ob):
-    """The Style block for an object (collapsible): Style/Own for the whole object, and each modifier block has
-    its own button. Inputs currently driven by the style are greyed out with the style value; the rest is edited as usual."""
-    mods = sty_obj_mods(ob)
-    if not mods:
-        return
-    st = sty_get(context)
-    sm = sty_mod(st) if st is not None else None
-    sids = _hud_ids(sm.node_group) if sm is not None else {}
-    states = [sty_is_on(m, ids) for m, ids, _l in mods]
-    key = f"rost_sty_{ob.name}"
-
-    head, body = layout.panel(key, default_closed=False)
-    head.label(text="Style", icon='BRUSHES_ALL')
-    o = head.operator("hud.style_toggle_object", text="Style", icon='LINKED', depress=all(states))
-    o.obj_name, o.mod_name, o.state = ob.name, "", True
-    o = head.operator("hud.style_toggle_object", text="Own", icon='UNLINKED', depress=not any(states))
-    o.obj_name, o.mod_name, o.state = ob.name, "", False
-    if body is None:
-        return
-    if st is None:
-        body.label(text="No HUD Style in the scene (HUD Style → Add Style)", icon='ERROR')
-
-    for (m, ids, links), on in zip(mods, states):
-        mh, mb = body.panel(f"{key}_{m.name}", default_closed=len(links) < 3)
-        mh.label(text=m.name.replace("GN_HUD_", ""))
-        o = mh.operator("hud.style_toggle_object", text="", icon='LINKED' if on else 'UNLINKED', depress=on)
-        o.obj_name, o.mod_name, o.state = ob.name, m.name, not on
-        if mb is None:
-            continue
-        col = mb.column(align=True)
-        for it in _hud_inputs(m.node_group):
-            nm = it.name
-            s = _hud_sock(m, it.identifier)
-            if s is None:
-                continue
-            if nm in links:
-                attr, mult = links[nm]
-                skey = STY_ATTR_INPUT.get(attr) or attr
-                sv = _hud_get(sm, sids.get(skey)) if sm is not None else None
-                tag = "← Style" if _sty_short(skey) == _sty_short(nm) else f"← {_sty_short(skey)}"
-                if on and not mult:
-                    rr = col.row()
-                    rr.enabled = False
-                    rr.label(text=f"{_sty_short(nm)}: {_sty_fmt(sv)}  {tag}", icon='LOCKED')
-                else:
-                    rr = col.row(align=True)
-                    rr.prop(s, "value", text=_sty_short(nm))
-                    if on and mult:
-                        rr.label(text=f"× {_sty_fmt(sv)}")
-            elif nm in STY_ALWAYS_OWN:
-                col.prop(s, "value", text=_sty_short(nm))
-            elif any(nm in tg for tg in STY_PUSH.values()):
-                if on:
-                    rr = col.row()
-                    rr.enabled = False
-                    rr.label(text=f"{nm}: {_sty_fmt(s.value)}  ← Style", icon='LOCKED')
-                else:
-                    col.prop(s, "value", text=nm)
-
-
-class OBJECT_PT_RossStylePanel(bpy.types.Panel):
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_label = "HUD Style"
-    bl_idname = "OBJECT_PT_ross_style"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
-    bl_category = 'Rost Tools'
-
-    def draw_header(self, context):
-        self.layout.label(icon='BRUSHES_ALL')
-
-    def draw(self, context):
-        L = self.layout
-        st = sty_get(context)
-        _stypreset_row(L, context.scene)
-        if st is None:
-            r = L.row(); r.scale_y = 1.5
-            r.operator("hud.style_add", icon='ADD')
-            return
-        sm = sty_mod(st)
-        ids = _hud_ids(sm.node_group)
-        L.label(text=st.name, icon='BRUSHES_ALL')
-        col = L.column(align=True)
-        for nm in ("Line (mm)", "Thin Line (mm)", "Accent Line (mm)", "Ring Line Scale",
-                   "Font Size (mm)", "Text Gap (mm)", "Text Padding (mm)",
-                   "Arrow Length (mm)", "Arrow Width (mm)", "Dot Size (mm)", "Pattern Size (mm)", "Reflection"):
-            s = _hud_sock(sm, ids.get(nm))
-            if s is not None:
-                col.prop(s, "value", text=nm)
-        col = L.column(align=True)
-        for nm in ("Font", "Line Material", "Text Material", "Fill Material"):
-            s = _hud_sock(sm, ids.get(nm))
-            if s is not None:
-                col.prop(s, "value", text=nm)
-        r = L.row(); r.scale_y = 1.3
-        r.operator("hud.style_apply", icon='CHECKMARK')
-        r = L.row(align=True)
-        r.operator("hud.style_toggle_selected", text="Selected: Style On", icon='LINKED').state = True
-        r.operator("hud.style_toggle_selected", text="Own", icon='UNLINKED').state = False
-        n = len(sty_styled_mods(context.scene))
-        L.label(text=f"Styled modifiers in the scene: {n}", icon='INFO')
-        ao = context.active_object
-        if ao is not None and ao != st:
-            sty_draw_object(L, context, ao)
-
-
 # ------------------------------------------------------------------------------
 # HUD Style PRESETS: all style parameters + font + materials (JSON)
 # Applying: numbers go to the HUD Style object, font/materials by name (if they are not in the scene,
@@ -5917,45 +5334,6 @@ class OBJECT_PT_RossStylePanel(bpy.types.Panel):
 # Apply Style (distributing the font and materials to the elements). If the scene has no style yet, it
 # is added. Folder: <user scripts>/presets/rost_hud_style (or Style_Presets in a custom folder).
 # ------------------------------------------------------------------------------
-_stypreset_cache = []
-_stypreset_busy = [False]
-
-
-def stypreset_dir(context):
-    return hud_preset_std_dir(context, "STYLE")
-
-
-def _stypreset_items(self, context):
-    items = []
-    try:
-        d = stypreset_dir(context)
-        if os.path.isdir(d):
-            for f in sorted(os.listdir(d), key=str.lower):
-                if f.lower().endswith(".json"):
-                    items.append((f[:-5], f[:-5], ""))
-    except Exception:
-        pass
-    if not items:
-        items = [("NONE", "— no presets —", "")]
-    _stypreset_cache[:] = items
-    return _stypreset_cache
-
-
-def stypreset_capture(style, name):
-    sm = sty_mod(style)
-    data = {"version": 1, "kind": "STYLE", "name": name, "blender": bpy.app.version_string, "inputs": {}}
-    for it in _hud_inputs(sm.node_group):
-        s = _hud_sock(sm, it.identifier)
-        if s is None:
-            continue
-        v = s.value
-        e = {"type": it.socket_type, "value": _hud_ser(v)}
-        if isinstance(v, bpy.types.VectorFont) and v.filepath and v.filepath != "<builtin>":
-            e["filepath"] = v.filepath
-        data["inputs"][it.name] = e
-    return data
-
-
 def _sty_find_font(name, filepath):
     f = bpy.data.fonts.get(name)
     if f is not None:
@@ -5999,194 +5377,6 @@ def _sty_find_material(context, name):
     return None
 
 
-def stypreset_apply(context, data):
-    """Write a preset into the scene HUD Style (creates the style if missing) and distribute font/materials.
-    Returns (element count, list of what was not found) or (None, error text)."""
-    st = sty_get(context)
-    if st is None:
-        bpy.ops.hud.style_add()
-        st = sty_get(context)
-        if st is None:
-            return None, "Could not add HUD Style"
-    sm = sty_mod(st)
-    ids = _hud_ids(sm.node_group)
-    miss = []
-    for nm, e in data.get("inputs", {}).items():
-        if nm not in ids:
-            continue
-        v = e.get("value")
-        if isinstance(v, dict) and "__id__" in v:
-            kind, name = v.get("__id__"), v.get("name")
-            if kind == "Material":
-                v = _sty_find_material(context, name)
-            elif kind == "VectorFont":
-                v = _sty_find_font(name, e.get("filepath"))
-            else:
-                v = None
-            if v is None:
-                miss.append(name)
-                continue
-        _hud_set(sm, ids[nm], v)
-    st.update_tag()
-    n = sty_apply(context.scene, st, push=True)
-    return n, miss
-
-
-def stypreset_apply_name(context, name):
-    p = os.path.join(stypreset_dir(context), name + ".json")
-    if not os.path.exists(p):
-        return None, "Preset file not found"
-    with open(p, encoding="utf-8") as f:
-        data = json.load(f)
-    return stypreset_apply(context, data)
-
-
-def _stypreset_update(self, context):
-    if _stypreset_busy[0]:
-        return
-    name = context.scene.hud_sty_preset
-    if name in ("", "NONE"):
-        return
-    stypreset_apply_name(context, name)
-
-
-def _stypreset_set(context, name):
-    _stypreset_busy[0] = True
-    try:
-        context.scene.hud_sty_preset = name
-    finally:
-        _stypreset_busy[0] = False
-
-
-class HUD_OT_stypreset_save(bpy.types.Operator):
-    """Save the current HUD Style (numbers, font, materials) as a preset"""
-    bl_idname = "hud.stypreset_save"
-    bl_label = "Save HUD Style Preset"
-
-    preset_name: bpy.props.StringProperty(name="Name", default="My Style")
-
-    @classmethod
-    def poll(cls, context):
-        return sty_get(context) is not None
-
-    def invoke(self, context, event):
-        cur = getattr(context.scene, "hud_sty_preset", "NONE")
-        if cur and cur != "NONE":
-            self.preset_name = cur
-        return context.window_manager.invoke_props_dialog(self)
-
-    def execute(self, context):
-        st = sty_get(context)
-        if st is None:
-            self.report({'ERROR'}, "No HUD Style")
-            return {'CANCELLED'}
-        name = re.sub(r'[\\/:*?"<>|]', "_", self.preset_name).strip()
-        if not name:
-            return {'CANCELLED'}
-        d = stypreset_dir(context)
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, name + ".json")
-        existed = os.path.exists(p)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(stypreset_capture(st, name), f, ensure_ascii=False, indent=2)
-        _stypreset_set(context, name)
-        self.report({'INFO'}, ("Overwritten: " if existed else "Saved: ") + name)
-        return {'FINISHED'}
-
-
-class HUD_OT_stypreset_apply(bpy.types.Operator):
-    """Apply the chosen preset to this scene's HUD Style (the style is added if missing)"""
-    bl_idname = "hud.stypreset_apply"
-    bl_label = "Apply HUD Style Preset"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    def execute(self, context):
-        name = getattr(context.scene, "hud_sty_preset", "NONE")
-        if name in ("", "NONE"):
-            self.report({'WARNING'}, "No preset chosen")
-            return {'CANCELLED'}
-        n, extra = stypreset_apply_name(context, name)
-        if n is None:
-            self.report({'ERROR'}, extra)
-            return {'CANCELLED'}
-        msg = f"Preset \"{name}\" → elements: {n}"
-        if extra:
-            msg += ". Not found: " + ", ".join(extra)
-        self.report({'WARNING'} if extra else {'INFO'}, msg)
-        return {'FINISHED'}
-
-
-class HUD_OT_stypreset_delete(bpy.types.Operator):
-    """Remove a preset (the file is moved to the _deleted subfolder)"""
-    bl_idname = "hud.stypreset_delete"
-    bl_label = "Delete HUD Style Preset"
-
-    def invoke(self, context, event):
-        return context.window_manager.invoke_confirm(self, event)
-
-    def execute(self, context):
-        name = getattr(context.scene, "hud_sty_preset", "NONE")
-        if name in ("", "NONE"):
-            return {'CANCELLED'}
-        d = stypreset_dir(context)
-        src = os.path.join(d, name + ".json")
-        if os.path.exists(src):
-            dd = os.path.join(d, "_deleted")
-            os.makedirs(dd, exist_ok=True)
-            os.replace(src, os.path.join(dd, f"{name}_{time.strftime('%Y%m%d_%H%M%S')}.json"))
-        items = _stypreset_items(None, context)
-        _stypreset_set(context, items[0][0])
-        self.report({'INFO'}, f"Preset \"{name}\" moved to _deleted")
-        return {'FINISHED'}
-
-
-class HUD_OT_stypreset_folder(bpy.types.Operator):
-    """Open the HUD Style presets folder"""
-    bl_idname = "hud.stypreset_folder"
-    bl_label = "Open HUD Style Presets Folder"
-
-    def execute(self, context):
-        d = stypreset_dir(context)
-        os.makedirs(d, exist_ok=True)
-        try:
-            os.startfile(d)
-        except Exception:
-            bpy.ops.wm.path_open(filepath=d)
-        return {'FINISHED'}
-
-
-def _stypreset_row(layout, sc):
-    r = layout.row(align=True)
-    r.prop(sc, "hud_sty_preset", text="", icon='PRESET')
-    for idn, ic in (("hud.stypreset_apply", 'IMPORT'), ("hud.stypreset_save", 'ADD'),
-                    ("hud.stypreset_delete", 'TRASH'), ("hud.stypreset_folder", 'FILE_FOLDER')):
-        r.operator(idn, text="", icon=ic)
-
-
-sty_classes = (HUD_OT_style_add, HUD_OT_style_apply, HUD_OT_style_toggle_selected,
-               HUD_OT_style_toggle_object,
-               HUD_OT_stypreset_save, HUD_OT_stypreset_apply, HUD_OT_stypreset_delete,
-               HUD_OT_stypreset_folder, OBJECT_PT_RossStylePanel)
-
-
-def sty_register():
-    for cls in sty_classes:
-        bpy.utils.register_class(cls)
-    bpy.types.Scene.hud_style = bpy.props.PointerProperty(
-        name="HUD Style", type=bpy.types.Object, poll=lambda self, o: sty_is_style(o))
-    bpy.types.Scene.hud_sty_preset = bpy.props.EnumProperty(
-        name="HUD Style Preset", items=_stypreset_items, update=_stypreset_update)
-
-
-def sty_unregister():
-    if hasattr(bpy.types.Scene, "hud_style"):
-        del bpy.types.Scene.hud_style
-    if hasattr(bpy.types.Scene, "hud_sty_preset"):
-        del bpy.types.Scene.hud_sty_preset
-    for cls in reversed(sty_classes):
-        bpy.utils.unregister_class(cls)
-
-
 # ==============================================================================
 # HUD FUI (v3.7) — Tick Scale, Brackets, Counter, Bars/Sliders
 # ==============================================================================
@@ -6204,18 +5394,6 @@ FUI_START_SCALE = {"TICK": 2.2, "COUNTER": 5.0, "BARS": 3.0}   # metre-scale sce
 
 def fui_lib_path(context):
     return os.path.join(os.path.dirname(hud_lib_path(context)), FUI_LIB)
-
-
-def _fui_hook_style(context, obj):
-    st = sty_get(context) if 'sty_get' in globals() else None
-    if st is None:
-        return
-    for m in obj.modifiers:
-        if m.type == 'NODES' and m.node_group:
-            ids = _hud_ids(m.node_group)
-            if "HUD Style" in ids and "Use Style" in ids:
-                _hud_set(m, ids["Use Style"], True)
-                _hud_set(m, ids["HUD Style"], st)
 
 
 class HUD_OT_fui_add(bpy.types.Operator):
@@ -6257,7 +5435,6 @@ class HUD_OT_fui_add(bpy.types.Operator):
             from mathutils import Vector as _Vf
             _c = [target.matrix_world @ _Vf(c) for c in target.bound_box]
             obj.location = sum(_c, _Vf()) / 8.0        # bounds centre, not the pivot
-        _fui_hook_style(context, obj)
         hud_timing_new([obj])
         # library sizes are too small for a metre-scale scene (a ~1 m model): start scale
         k = FUI_START_SCALE.get(self.kind, 1.0)
@@ -6418,8 +5595,14 @@ def hud_timing_ensure():
                 continue
             ids = _hud_ids(md.node_group)
             if "Timing" in ids and _hud_get(md, ids["Timing"]) not in HUD_TIMING_ITEMS:
-                _hud_set(md, ids["Timing"], "Frames")
-                _hud_set(md, ids["Animation"], 1.0)
+                # keys on Animation but the Timing input was lost (groups replaced by older addon versions): it was Keyed
+                pth = 'modifiers["%s"].properties.inputs.%s.value' % (bpy.utils.escape_identifier(md.name), ids["Animation"])
+                ad = o.animation_data
+                keyed = (ad is not None and ad.action is not None
+                         and any(fc.data_path == pth for fc in _hud_action_fcurves(ad.action)))
+                _hud_set(md, ids["Timing"], "Keyed" if keyed else "Frames")
+                if not keyed:
+                    _hud_set(md, ids["Animation"], 1.0)
                 o.update_tag()
     return n
 
@@ -6445,18 +5628,20 @@ def hud_timing_new(objs):
 
 
 class HUD_OT_timing_all(bpy.types.Operator):
-    """Static / Animated / Keyed for all HUD elements of the scene (or only the selected)"""
+    """Static / Animated / Keyed for the selected HUD elements only (select all with A to change all of them)"""
     bl_idname = "hud.timing_all"
     bl_label = "HUD Timing"
     bl_options = {'REGISTER', 'UNDO'}
     mode: bpy.props.EnumProperty(items=[("Static", "Static", ""), ("Frames", "Animated", ""), ("Keyed", "Keyed", "")], default="Static")
-    only_selected: bpy.props.BoolProperty(name="Only Selected", default=False)
 
     def execute(self, context):
+        objs = hud_look.selected_elems(context)
+        if not objs:
+            self.report({'WARNING'}, "Select HUD elements first")
+            return {'CANCELLED'}
         hud_timing_ensure()
-        objs = context.selected_objects if self.only_selected else list(context.scene.objects)
-        n = hud_timing_set(objs, self.mode)
-        self.report({'INFO'}, f"Timing = {self.mode}: {n}")
+        hud_timing_set(objs, self.mode)
+        self.report({'INFO'}, f"Timing = {self.mode}: {', '.join(o.name for o in objs[:4])} ({len(objs)})")
         return {'FINISHED'}
 
 
@@ -6500,11 +5685,11 @@ class HUD_OT_stagger(bpy.types.Operator):
 def hud_draw_timing(layout, context):
     """Static/Animated/Keyed buttons + the Animation slider of the active element + order of appearance."""
     box = layout.box()
-    box.label(text="Timing", icon='TIME')
+    box.label(text="Timing (selected only)", icon='TIME')
     r = box.row(align=True)
     for mode, label in (("Static", "Static"), ("Frames", "Animated"), ("Keyed", "Keyed")):
         r.operator("hud.timing_all", text=label).mode = mode
-    ob = context.active_object
+    ob = hud_look.active_elem(context)
     if ob is not None:
         for md in ob.modifiers:
             if md.type != 'NODES' or not md.node_group:
@@ -6566,6 +5751,10 @@ class OBJECT_PT_RossFUIPanel(bpy.types.Panel):
         r = L.row(align=True)
         r.operator("hud.face_camera", text="Face Camera", icon='CAMERA_DATA').state = True
         r.operator("hud.face_camera", text="", icon='X').state = False
+        _el = hud_look.active_elem(context)
+        if hud_look.kind_of(_el) in FUI_GROUPS:
+            hud_look.draw_look(L, context, _el)
+        hud_look.draw_presets(L, context, set(FUI_GROUPS))
         hud_draw_timing(L, context)
 
 
@@ -8336,7 +7525,7 @@ def register():
     hud_register()
     sec_register()
     vc_register()
-    sty_register()
+    hud_look.register()
     fui_register()
     lgt_register()
     exm_register()
@@ -8357,7 +7546,7 @@ def unregister():
     _rv.unregister()
     lgt_unregister()
     fui_unregister()
-    sty_unregister()
+    hud_look.unregister()
     vc_unregister()
     sec_unregister()
     hud_unregister()
