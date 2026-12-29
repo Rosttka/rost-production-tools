@@ -1160,7 +1160,13 @@ def cad_autorig_run(context, s):
         model_size = max(max(p[k] for p in _pts) - min(p[k] for p in _pts) for k in range(3))
 
     by_name = {o.name: o for o in objs}
-    boned = [o for o in objs if _ar_has_bone(o)]
+    # An empty that carries nothing gets no bone (empty CAD sub-assemblies from STEP).
+    # The parent stored in AR_PROP counts too: after a rig run empties have no real children.
+    used_parents = {o[AR_PROP] for o in objs if AR_PROP in o}
+    idle = {o.name for o in objs
+            if o.type == 'EMPTY' and not o.children and o.name not in used_parents
+            and not o.name.startswith(("PIV_", "GS_", "MOV_", "SLD_"))}
+    boned = [o for o in objs if o.name not in idle and _ar_has_bone(o)]
 
     def owner(name):
         """Walks up the hierarchy to the first object with a bone. '' = Root."""
@@ -1306,7 +1312,7 @@ def cad_autorig_run(context, s):
     ctx.view_layer.objects.active = rig
 
     rings = sum(1 for v in radius_of.values() if v is not None)
-    helpers = sum(1 for o in objs if o.type == 'EMPTY')
+    helpers = sum(1 for o in boned if o.type == 'EMPTY')
     parts = sum(1 for o in meshes if _ar_has_bone(o))
     nobone = len(meshes) - parts
     return (f"CAD Auto-Rig: {parts} part bones ({rings} rings), "
